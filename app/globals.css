@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #0f766e;
+  --color-brand-dark: #115e59;
+  --color-brand-soft: #ccfbf1;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  /* No web font for Urdu: phones already ship Noto Naskh/Nastaliq, and a
+     downloaded Nastaliq font would blow the 300 KB first-page budget. */
+  --font-urdu: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+html:lang(ur) body {
+  font-family: var(--font-urdu);
+  line-height: 1.9;
+}
+
+/* Numbers, phone numbers and prices stay left-to-right inside Urdu text. */
+.ltr-nums {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

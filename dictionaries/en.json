@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "title": "GilgitWheels: cars for sale in Gilgit-Baltistan and the north",
+    "description": "Buy and sell cars, jeeps and pickups in Gilgit, Skardu, Hunza, Swat and beyond. Every ad shows its paperwork status."
+  },
+  "brand": "GilgitWheels",
+  "nav": {
+    "postAd": "Post an ad",
+    "login": "Log in",
+    "logout": "Log out",
+    "myAccount": "My account",
+    "language": "اردو"
+  },
+  "home": {
+    "headline": "Cars, jeeps and pickups for sale in the north",
+    "subline": "Gilgit, Skardu, Hunza, Swat and more. Every ad shows its paperwork status.",
+    "searchPlaceholder": "Search make or model, e.g. Prado",
+    "searchButton": "Search",
+    "browseTowns": "Browse by town",
+    "comingSoon": "Listings open soon. Dealers in Gilgit and Skardu are adding their stock now.",
+    "trust": {
+      "statusTitle": "Paperwork shown",
+      "statusBody": "Custom-paid, registered or NCP: every ad says so, and where the car may be driven.",
+      "whatsappTitle": "Contact on WhatsApp",
+      "whatsappBody": "Message the seller directly. No middleman.",
+      "localTitle": "Local towns",
+      "localBody": "See exactly which town the car is in."
+    }
+  },
+  "login": {
+    "title": "Log in or sign up",
+    "phoneLabel": "Mobile number",
+    "phoneHint": "Pakistani mobile, e.g. 0300 1234567",
+    "sendCode": "Send code",
+    "sending": "Sending…",
+    "codeLabel": "6-digit code",
+    "codeSentTo": "We sent a code by SMS to {phone}.",
+    "verify": "Verify",
+    "verifying": "Checking…",
+    "changeNumber": "Change number",
+    "resend": "Send again",
+    "errors": {
+      "invalidPhone": "Enter a valid Pakistani mobile number.",
+      "invalidCode": "That code is wrong or has expired.",
+      "rateLimited": "Too many tries. Please wait a minute.",
+      "generic": "Something went wrong. Please try again.",
+      "notConfigured": "Sign-in is not set up yet on this server."
+    }
+  },
+  "footer": {
+    "tagline": "The car marketplace for the north.",
+    "terms": "Terms",
+    "privacy": "Privacy"
+  }
+}

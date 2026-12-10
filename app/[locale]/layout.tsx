@@ -1,0 +1,59 @@
+import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import "../globals.css";
+import { getDictionary, getLocale } from "./dictionaries";
+import { dirOf, locales } from "@/lib/i18n";
+import { LangSwitch } from "@/components/LangSwitch";
+import { AccountSlot } from "@/components/AccountSlot";
+
+export async function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDictionary();
+  return {
+    title: { default: t.meta.title, template: `%s · ${t.brand}` },
+    description: t.meta.description,
+    applicationName: t.brand,
+    alternates: { languages: { en: "/en", ur: "/ur" } },
+  };
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0f766e",
+};
+
+export default async function RootLayout({ children }: LayoutProps<"/[locale]">) {
+  const locale = await getLocale();
+  const t = await getDictionary();
+
+  return (
+    <html lang={locale} dir={dirOf(locale)} className="h-full">
+      <body className="min-h-full flex flex-col bg-stone-50 text-stone-900 antialiased">
+        <header className="sticky top-0 z-10 bg-brand text-white shadow-sm">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+            <Link href={`/${locale}`} className="text-lg font-bold tracking-tight">
+              {t.brand}
+            </Link>
+            <div className="ms-auto flex items-center gap-2 text-sm">
+              <LangSwitch locale={locale} label={t.nav.language} />
+              <Suspense fallback={<span className="inline-block w-16" />}>
+                <AccountSlot locale={locale} loginLabel={t.nav.login} logoutLabel={t.nav.logout} />
+              </Suspense>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
+
+        <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
+          {t.brand}: {t.footer.tagline}
+        </footer>
+      </body>
+    </html>
+  );
+}
