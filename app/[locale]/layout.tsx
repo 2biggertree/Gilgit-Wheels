@@ -40,9 +40,26 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
               {t.brand}
             </Link>
             <div className="ms-auto flex items-center gap-2 text-sm">
-              <LangSwitch locale={locale} label={t.nav.language} />
+              <Link href={`/${locale}/post`} className="rounded-md bg-amber-400 px-3 py-1 font-semibold text-stone-900">
+                {t.nav.postAd}
+              </Link>
+              {/* Pathname is request data on dynamic routes; fallback links to the other language's home. */}
+              <Suspense
+                fallback={
+                  <a href={`/${locale === "en" ? "ur" : "en"}`} className="rounded-md border border-white/40 px-2.5 py-1">
+                    {t.nav.language}
+                  </a>
+                }
+              >
+                <LangSwitch locale={locale} label={t.nav.language} />
+              </Suspense>
               <Suspense fallback={<span className="inline-block w-16" />}>
-                <AccountSlot locale={locale} loginLabel={t.nav.login} logoutLabel={t.nav.logout} />
+                <AccountSlot
+                  locale={locale}
+                  loginLabel={t.nav.login}
+                  logoutLabel={t.nav.logout}
+                  myAdsLabel={t.nav2.myAds}
+                />
               </Suspense>
             </div>
           </div>

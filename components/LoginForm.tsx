@@ -57,7 +57,10 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
       setBusy(false);
       return setError(t.errors[errorKey(err)]);
     }
-    router.replace(`/${locale}`);
+    // Return to the page that sent the user here (?next=/ur/post), same-site paths only.
+    const next = new URLSearchParams(window.location.search).get("next");
+    const safe = next && /^\/(en|ur)(\/[\w\-/]*)?$/.test(next) ? next : `/${locale}`;
+    router.replace(safe);
     router.refresh();
   }
 

@@ -12,7 +12,7 @@ cp .env.example .env.local   # fill in Supabase URL + publishable key
 npm run dev                  # http://localhost:3000 → redirects to /en or /ur
 ```
 
-Without `.env.local` the site still runs; the login page reports that sign-in is not set up.
+Without `.env.local` the site still runs; the login page reports that sign-in is not set up. Set `NEXT_PUBLIC_SITE_URL` so WhatsApp messages link back to the ad.
 
 ## Scripts
 
@@ -21,6 +21,7 @@ Without `.env.local` the site still runs; the login page reports that sign-in is
 | `npm run dev` | Dev server |
 | `npm run build` | Production build (type-checks too) |
 | `npm run lint` | ESLint |
+| `npm test` | Unit tests (vitest): phone parsing, price formatting, validation, error mapping |
 | `npm run test:db` | Runs the migration + seed in PGlite (Postgres in WASM) and checks RLS policies and triggers as different users. No database or Docker needed. |
 
 ## Supabase setup (once per environment: staging, production)
