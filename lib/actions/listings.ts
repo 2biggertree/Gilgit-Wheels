@@ -1,0 +1,110 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
+import { TAGS } from "@/lib/data";
+import {
+  listingFields,
+  newListing,
+  toErrorCode,
+  type ListingErrorCode,
+  type ListingFields,
+  type NewListing,
+} from "@/lib/validation";
+
+export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; code: ListingErrorCode };
+
+const fail = (code: ListingErrorCode) => ({ ok: false as const, code });
+
+function refresh(id: string) {
+  updateTag(TAGS.listings);
+  updateTag(TAGS.listing(id));
+}
+
+/**
+ * Create an ad. Photos are already in storage under {uid}/{listingId}/; this
+ * records the ad and its photo rows. RLS and the listings_guard trigger
+ * enforce ownership, NCP town rules, chassis checks and the review status.
+ */
+export async function createListing(input: NewListing): Promise<ActionResult<{ id: string; status: string }>> {
+  const user = await getSessionUser();
+  const supabase = await createSupabaseServer();
+  if (!user || !supabase) return fail("NOT_SIGNED_IN");
+
+  const parsed = newListing.safeParse(input);
+  if (!parsed.success) return fail("INVALID");
+  const { id, photos, ...fields } = parsed.data;
+
+  const prefix = `${user.id}/${id}/`;
+  const positions = new Set(photos.map((p) => p.position));
+  if (
+    positions.size !== photos.length ||
+    !positions.has(0) ||
+    photos.some((p) => !p.path.startsWith(prefix) || !p.thumb_path.startsWith(prefix))
+  ) {
+    return fail("INVALID");
+  }
+
+  const { data, error } = await supabase
+    .from("listings")
+    .insert({ id, owner_id: user.id, ...fields })
+    .select("id, status")
+    .single();
+  if (error || !data) return fail(toErrorCode(error));
+
+  const { error: photoError } = await supabase
+    .from("listing_photos")
+    .insert(photos.map((p) => ({ ...p, listing_id: id })));
+  if (photoError) {
+    // Don't leave a photo-less ad behind.
+    await supabase.from("listings").update({ status: "deleted" }).eq("id", id);
+    return fail("GENERIC");
+  }
+
+  refresh(id);
+  return { ok: true, id: data.id, status: data.status };
+}
+
+/** Edit an ad's details. A live ad from an unverified seller goes back to review. */
+export async function updateListing(id: string, input: ListingFields): Promise<ActionResult<{ status: string }>> {
+  const user = await getSessionUser();
+  const supabase = await createSupabaseServer();
+  if (!user || !supabase) return fail("NOT_SIGNED_IN");
+
+  const parsed = listingFields.safeParse(input);
+  if (!parsed.success) return fail("INVALID");
+
+  const { data, error } = await supabase
+    .from("listings")
+    .update(parsed.data)
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .select("status")
+    .maybeSingle();
+  if (error) return fail(toErrorCode(error));
+  if (!data) return fail("NOT_FOUND");
+
+  refresh(id);
+  return { ok: true, status: data.status };
+}
+
+/** Owner marks an ad sold or deletes it. */
+export async function setListingStatus(id: string, status: "sold" | "deleted"): Promise<ActionResult> {
+  const user = await getSessionUser();
+  const supabase = await createSupabaseServer();
+  if (!user || !supabase) return fail("NOT_SIGNED_IN");
+  if (status !== "sold" && status !== "deleted") return fail("INVALID");
+
+  const { data, error } = await supabase
+    .from("listings")
+    .update({ status })
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return fail(toErrorCode(error));
+  if (!data) return fail("NOT_FOUND");
+
+  refresh(id);
+  return { ok: true };
+}

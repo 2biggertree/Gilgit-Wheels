@@ -1,0 +1,54 @@
+import Link from "next/link";
+import type { Locale } from "@/lib/i18n";
+import type { ListingCardData } from "@/lib/data";
+import { carTitle, formatKm, formatPrice, photoUrl } from "@/lib/format";
+import { StatusBadge } from "./StatusBadge";
+
+export function ListingCard({
+  listing,
+  locale,
+  noPhotoLabel,
+  soldLabel,
+}: {
+  listing: ListingCardData;
+  locale: Locale;
+  noPhotoLabel: string;
+  soldLabel: string;
+}) {
+  return (
+    <Link
+      href={`/${locale}/listing/${listing.id}`}
+      className="flex gap-3 overflow-hidden rounded-lg border border-stone-200 bg-white p-2 hover:border-brand/50"
+    >
+      <div className="relative w-32 shrink-0 overflow-hidden rounded-md bg-stone-100 sm:w-40">
+        {listing.cover_thumb ? (
+          // Plain <img>: thumbnails are already ~400 px / <30 KB, no optimiser needed.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photoUrl(listing.cover_thumb)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="aspect-[4/3] h-full w-full object-cover"
+          />
+        ) : (
+          <span className="flex aspect-[4/3] items-center justify-center text-xs text-stone-400">{noPhotoLabel}</span>
+        )}
+        {listing.status === "sold" && (
+          <span className="absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center text-xs font-semibold text-white">
+            {soldLabel}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 space-y-1 py-0.5">
+        <h3 className="truncate font-semibold" dir="auto">{carTitle(listing)}</h3>
+        <p className="text-lg font-bold text-brand-dark">{formatPrice(listing.price_pkr, locale)}</p>
+        <p className="truncate text-sm text-stone-600">
+          {locale === "ur" ? listing.town_ur : listing.town_en}
+          {listing.mileage_km != null && <> · <span className="ltr-nums">{formatKm(listing.mileage_km)}</span></>}
+        </p>
+        <StatusBadge listing={listing} locale={locale} />
+      </div>
+    </Link>
+  );
+}
