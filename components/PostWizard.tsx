@@ -242,7 +242,7 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
         for (const [path, img] of [[main, photo.main], [thumb, photo.thumb]] as const) {
           const { error: upErr } = await supabase.storage
             .from("listing-photos")
-            .upload(path, img.blob, { contentType: img.type, cacheControl: "31536000", upsert: true });
+            .upload(path, img.blob, { contentType: img.type, cacheControl: "31536000", upsert: false });
           if (upErr) throw upErr;
         }
         refs.push({ position, path: main, thumb_path: thumb, width: photo.main.width, height: photo.main.height });
