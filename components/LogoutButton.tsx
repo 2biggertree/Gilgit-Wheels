@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getSupabaseBrowser } from "@/lib/supabase/client";
 
 export function LogoutButton({ label }: { label: string }) {
   const router = useRouter();
@@ -14,6 +13,8 @@ export function LogoutButton({ label }: { label: string }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
+        // Loaded on click so the ~70 KB auth library is not downloaded on every page.
+        const { getSupabaseBrowser } = await import("@/lib/supabase/client");
         await getSupabaseBrowser()?.auth.signOut();
         router.refresh();
         setBusy(false);
