@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getDictionary, getLocale } from "./dictionaries";
 import { getLatestListings } from "@/lib/data";
 import { ListingCard } from "@/components/ListingCard";
@@ -15,11 +16,27 @@ export default async function HomePage() {
       <section className="space-y-2">
         <h1 className="text-2xl font-bold leading-snug">{t.home.headline}</h1>
         <p className="text-stone-600">{t.home.subline}</p>
+        <form action={`/${locale}/search`} method="get" className="flex gap-2 pt-2">
+          <input
+            type="search"
+            name="q"
+            maxLength={60}
+            dir="auto"
+            placeholder={t.home.searchPlaceholder}
+            className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-3 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30"
+          />
+          <button type="submit" className="rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-brand-dark">
+            {t.home.searchButton}
+          </button>
+        </form>
       </section>
 
       {latest.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">{t.listing.latest}</h2>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold">{t.listing.latest}</h2>
+            <Link href={`/${locale}/search`} className="text-sm text-brand underline">{t.search.title}</Link>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {latest.map((l) => (
               <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} />

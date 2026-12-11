@@ -9,11 +9,14 @@ export function ListingCard({
   locale,
   noPhotoLabel,
   soldLabel,
+  warning,
 }: {
   listing: ListingCardData;
   locale: Locale;
   noPhotoLabel: string;
   soldLabel: string;
+  /** Shown in amber under the badge, e.g. an NCP drive warning. */
+  warning?: string;
 }) {
   return (
     <Link
@@ -48,6 +51,7 @@ export function ListingCard({
           {listing.mileage_km != null && <> · <span className="ltr-nums">{formatKm(listing.mileage_km)}</span></>}
         </p>
         <StatusBadge listing={listing} locale={locale} />
+        {warning && <p className="text-xs font-medium text-amber-800">⚠ {warning}</p>}
       </div>
     </Link>
   );

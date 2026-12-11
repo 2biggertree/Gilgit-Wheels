@@ -39,8 +39,10 @@ export type PublicListing = {
   seller_type: "dealer" | "private";
   make_id: number;
   make_name: string;
+  make_slug: string;
   model_id: number;
   model_name: string;
+  model_slug: string;
   variant: string | null;
   year: number;
   mileage_km: number | null;
@@ -53,9 +55,11 @@ export type PublicListing = {
   price_pkr: number;
   negotiable: boolean;
   town_id: number;
+  town_slug: string;
   town_en: string;
   town_ur: string;
   district_id: number;
+  district_slug: string;
   district_en: string;
   district_ur: string;
   paperwork_status: string;
@@ -79,3 +83,5 @@ export type PublicListing = {
 };
 
 export type ListingPhoto = { position: number; path: string; thumb_path: string; width: number | null; height: number | null };
+
+export type Dealer = { slug: string; name: string; town_id: number; whatsapp: string; address: string | null; verified: boolean };
