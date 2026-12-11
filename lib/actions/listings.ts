@@ -3,6 +3,7 @@
 import { updateTag } from "next/cache";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { TAGS } from "@/lib/data";
+import { normalizePkMobile } from "@/lib/phone";
 import {
   listingFields,
   newListing,
@@ -33,7 +34,9 @@ export async function createListing(input: NewListing): Promise<ActionResult<{ i
 
   const parsed = newListing.safeParse(input);
   if (!parsed.success) return fail("INVALID");
-  const { id, photos, ...fields } = parsed.data;
+  const { id, photos, whatsapp, ...fields } = parsed.data;
+  const contact = normalizePkMobile(whatsapp);
+  if (!contact) return fail("WHATSAPP_REQUIRED");
 
   const prefix = `${user.id}/${id}/`;
   const positions = new Set(photos.map((p) => p.position));
@@ -44,6 +47,10 @@ export async function createListing(input: NewListing): Promise<ActionResult<{ i
   ) {
     return fail("INVALID");
   }
+
+  // Remember the seller's WhatsApp number: buyers are sent there from the ad.
+  const { error: contactError } = await supabase.from("profiles").update({ whatsapp: contact }).eq("id", user.id);
+  if (contactError) return fail(toErrorCode(contactError));
 
   const { data, error } = await supabase
     .from("listings")

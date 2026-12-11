@@ -1,7 +1,7 @@
 // Runs the GilgitWheels migration + seed in PGlite with Supabase stubs, then
 // exercises the RLS policies and triggers as different users.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const root = process.argv[2] ?? process.cwd();
 const db = new PGlite();
@@ -9,7 +9,7 @@ const db = new PGlite();
 const stubs = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create schema storage;
-create table auth.users (id uuid primary key, phone text);
+create table auth.users (id uuid primary key, phone text, email text);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -27,14 +27,18 @@ grant usage on all sequences in schema storage to anon, authenticated;
 `;
 
 await db.exec(stubs);
-await db.exec(readFileSync(`${root}/supabase/migrations/20261210000000_init.sql`, 'utf8'));
+const migrations = readdirSync(`${root}/supabase/migrations`).filter((f) => f.endsWith('.sql')).sort();
+for (const f of migrations) await db.exec(readFileSync(`${root}/supabase/migrations/${f}`, 'utf8'));
 await db.exec(readFileSync(`${root}/supabase/seed.sql`, 'utf8'));
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
 const C = '00000000-0000-0000-0000-00000000000c';
-await db.exec(`insert into auth.users values ('${A}','923001111111'),('${B}','923002222222'),('${C}','923003333333');
-               update public.profiles set role='admin' where id='${C}';`);
+const D = '00000000-0000-0000-0000-00000000000d';
+await db.exec(`insert into auth.users (id, phone) values ('${A}','923001111111'),('${B}','923002222222'),('${C}','923003333333');
+               insert into auth.users (id, email) values ('${D}','Seller.D@Example.com');
+               update public.profiles set role='admin' where id='${C}';
+               update public.profiles set whatsapp='+923001111111' where id in ('${A}','${B}');`);
 
 let pass = 0, fail = 0;
 async function as(who, sql) {
@@ -141,6 +145,17 @@ await expectOk('banned seller ads hidden from public', 'anon', `select count(*):
 
 await expectOk('user uploads to own folder', B,`insert into storage.objects (bucket_id, name) values ('listing-photos', '${B}/x/0.webp')`);
 await expectErr('user cannot upload to other folder', B, `insert into storage.objects (bucket_id, name) values ('listing-photos', '${C}/x/0.webp')`, 'row-level security');
+
+await expectOk('email-only user gets a profile with email, no phone, no whatsapp', null,
+  `select email, phone, whatsapp from public.profiles where id='${D}'`,
+  r => r[0].email === 'Seller.D@Example.com' && r[0].phone === null && r[0].whatsapp === null);
+await expectErr('email seller without WhatsApp cannot post', D, ins(D, 'custom_paid', gilgit, null), 'WHATSAPP_REQUIRED');
+await expectOk('user can set own WhatsApp number', D, `update public.profiles set whatsapp='+923451234567' where id='${D}' returning whatsapp`, r => r[0].whatsapp === '+923451234567');
+await expectErr('invalid WhatsApp number rejected', D, `update public.profiles set whatsapp='0345' where id='${D}'`, 'check');
+await expectOk('user cannot change own email', D, `update public.profiles set email='x@y.com' where id='${D}' returning email`, r => r[0].email === 'Seller.D@Example.com');
+const d1 = await expectOk('email seller can post once WhatsApp is set', D, ins(D, 'custom_paid', gilgit, 'EMAILCAR1'), r => r[0].status === 'pending');
+await expectOk('admin approves email seller ad', C, `update public.listings set status='live' where id='${d1?.[0]?.id}' returning status`, r => r[0].status === 'live');
+await expectOk('public contact number is the seller WhatsApp', 'anon', `select contact_phone from public.listings_public where id='${d1?.[0]?.id}'`, r => r[0]?.contact_phone === '+923451234567');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

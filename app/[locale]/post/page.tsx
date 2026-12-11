@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "../dictionaries";
-import { getSessionUser } from "@/lib/supabase/server";
+import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
+import { formatPkMobile } from "@/lib/phone";
 import { getReferenceData } from "@/lib/data";
 import { PostWizard } from "@/components/PostWizard";
 import { LoginPrompt } from "@/components/LoginPrompt";
@@ -26,6 +27,17 @@ export default async function PostPage() {
 async function PostGate() {
   const [user, locale, t] = await Promise.all([getSessionUser(), getLocale(), getDictionary()]);
   if (!user) return <LoginPrompt locale={locale} next={`/${locale}/post`} text={t.post.loginFirst} button={t.nav.login} />;
-  const reference = await getReferenceData();
-  return <PostWizard locale={locale} userId={user.id} reference={reference} t={t.post} errorsT={t.errors} />;
+  const [reference, supabase] = await Promise.all([getReferenceData(), createSupabaseServer()]);
+  const { data: profile } = await supabase!.from("profiles").select("whatsapp").eq("id", user.id).maybeSingle();
+  const initialWhatsapp = profile?.whatsapp ? formatPkMobile(profile.whatsapp) : "";
+  return (
+    <PostWizard
+      locale={locale}
+      userId={user.id}
+      initialWhatsapp={initialWhatsapp}
+      reference={reference}
+      t={t.post}
+      errorsT={t.errors}
+    />
+  );
 }

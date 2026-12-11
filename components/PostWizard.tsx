@@ -11,6 +11,7 @@ import {
   keysOf, label, localName, maxYear,
 } from "@/lib/options";
 import { formatPrice, formatRupees, lacToPkr } from "@/lib/format";
+import { normalizePkMobile } from "@/lib/phone";
 import type { ListingErrorCode, ListingFields, PhotoRef } from "@/lib/validation";
 import type { ReferenceData } from "@/lib/types";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
@@ -29,6 +30,8 @@ type Photo = { key: string; preview: string; main: Resized; thumb: Resized };
 type Props = {
   locale: Locale;
   userId: string;
+  /** WhatsApp number already saved on the seller's profile (new ads only). */
+  initialWhatsapp?: string;
   reference: ReferenceData;
   t: Dictionary["post"];
   errorsT: Dictionary["errors"];
@@ -38,8 +41,9 @@ type Props = {
 
 const STEPS = ["photos", "vehicle", "paperwork", "price", "review"] as const;
 type Step = (typeof STEPS)[number];
+type FieldKey = keyof FormState | "whatsapp";
 
-const REQUIRED: Record<Step, (keyof FormState)[]> = {
+const REQUIRED: Record<Step, FieldKey[]> = {
   photos: [],
   vehicle: ["make_id", "model_id", "year", "fuel", "transmission", "body_type", "drive"],
   paperwork: ["paperwork_status", "registration_area"],
@@ -98,13 +102,14 @@ async function runLimited<T>(items: T[], limit: number, fn: (item: T, i: number)
   );
 }
 
-export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Props) {
+export function PostWizard({ locale, userId, initialWhatsapp = "", reference, t, errorsT, edit }: Props) {
   const steps: Step[] = edit ? STEPS.filter((s) => s !== "photos") : [...STEPS];
   const [stepIndex, setStepIndex] = useState(0);
   const step = steps[stepIndex];
 
   const [form, setForm] = useState<FormState>(edit ? fromInitial(edit.initial) : EMPTY);
-  const [missing, setMissing] = useState<Set<keyof FormState>>(new Set());
+  const [missing, setMissing] = useState<Set<FieldKey>>(new Set());
+  const [whatsapp, setWhatsapp] = useState(initialWhatsapp);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [processing, setProcessing] = useState(false);
   const [photoError, setPhotoError] = useState(false);
@@ -121,6 +126,14 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
     photosRef.current = photos;
   }, [photos]);
   useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
+
+  const clearMissing = (key: FieldKey) =>
+    setMissing((m) => {
+      if (!m.has(key)) return m;
+      const next = new Set(m);
+      next.delete(key);
+      return next;
+    });
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -187,7 +200,10 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
 
   function validateStep(s: Step) {
     if (s === "photos") return photos.length > 0;
-    const blank = REQUIRED[s].filter((k) => String(form[k]).trim() === "");
+    const blank: FieldKey[] = REQUIRED[s].filter((k) =>
+      k === "whatsapp" ? false : String(form[k]).trim() === "",
+    );
+    if (s === "price" && !edit && !normalizePkMobile(whatsapp)) blank.push("whatsapp");
     if (s === "price" && form.price_pkr && !(Number(form.price_pkr) > 0)) blank.push("price_pkr");
     setMissing(new Set(blank));
     return blank.length === 0;
@@ -256,7 +272,7 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
     }
 
     setProgress(null);
-    const res = await createListing({ ...fields, id, photos: refs.sort((a, b) => a.position - b.position) });
+    const res = await createListing({ ...fields, whatsapp, id, photos: refs.sort((a, b) => a.position - b.position) });
     setBusy(false);
     if (!res.ok) return showError(res.code);
     setDone({ id: res.id, status: res.status });
@@ -284,7 +300,7 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
   }
 
   const field = "block space-y-1";
-  const control = (key: keyof FormState) =>
+  const control = (key: FieldKey) =>
     `w-full rounded-lg border bg-white px-3 py-2.5 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 ${
       missing.has(key) ? "border-red-500" : "border-stone-300"
     }`;
@@ -295,7 +311,7 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
       {optional && <span className="ms-1 text-sm font-normal text-stone-500">({t.optional})</span>}
     </span>
   );
-  const missingEl = (k: keyof FormState) =>
+  const missingEl = (k: FieldKey) =>
     missing.has(k) ? <span className="block text-sm text-red-600">{t.required}</span> : null;
 
   const selectField = ({
@@ -464,6 +480,15 @@ export function PostWizard({ locale, userId, reference, t, errorsT, edit }: Prop
             {status?.allowed_district_ids && <span className="block text-sm text-stone-500">{t.townLimited}</span>}
             {missingEl("town_id")}
           </label>
+          {!edit && (
+            <label className={field}>
+              {labelEl(t.fields.whatsapp)}
+              <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="0300 1234567" value={whatsapp}
+                onChange={(e) => { setWhatsapp(e.target.value); clearMissing("whatsapp"); }} className={control("whatsapp")} />
+              <span className="block text-sm text-stone-500">{t.fields.whatsappHint}</span>
+              {missingEl("whatsapp")}
+            </label>
+          )}
           <label className={field}>
             {labelEl(t.fields.description, true)}
             <textarea rows={5} maxLength={4000} value={form.description} placeholder={t.fields.descriptionHint}

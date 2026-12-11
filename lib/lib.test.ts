@@ -78,9 +78,10 @@ describe("listing validation", () => {
   it("new listing needs at least one photo and a uuid", () => {
     const id = "6f1c2b0e-8a4d-4c1e-9b7a-2d3e4f5a6b7c";
     const photo = { position: 0, path: "u/l/0.webp", thumb_path: "u/l/0_t.webp", width: 1280, height: 960 };
-    expect(newListing.safeParse({ ...validFields, id, photos: [] }).success).toBe(false);
-    expect(newListing.safeParse({ ...validFields, id: "nope", photos: [photo] }).success).toBe(false);
-    expect(newListing.safeParse({ ...validFields, id, photos: [photo] }).success).toBe(true);
+    expect(newListing.safeParse({ ...validFields, id, whatsapp: "03001234567", photos: [] }).success).toBe(false);
+    expect(newListing.safeParse({ ...validFields, id: "nope", whatsapp: "03001234567", photos: [photo] }).success).toBe(false);
+    expect(newListing.safeParse({ ...validFields, id, photos: [photo] }).success).toBe(false); // WhatsApp number required
+    expect(newListing.safeParse({ ...validFields, id, whatsapp: "03001234567", photos: [photo] }).success).toBe(true);
   });
 });
 
@@ -88,6 +89,7 @@ describe("error codes", () => {
   it("maps trigger errors", () => {
     expect(toErrorCode({ message: "PAPERWORK_TOWN_NOT_ALLOWED" })).toBe("PAPERWORK_TOWN_NOT_ALLOWED");
     expect(toErrorCode({ message: "CHASSIS_DUPLICATE" })).toBe("CHASSIS_DUPLICATE");
+    expect(toErrorCode({ message: "WHATSAPP_REQUIRED" })).toBe("WHATSAPP_REQUIRED");
     expect(toErrorCode({ code: "23505", message: 'duplicate key "listings_active_chassis_uniq"' })).toBe("CHASSIS_DUPLICATE");
     expect(toErrorCode({ code: "42501", message: "new row violates row-level security" })).toBe("BANNED");
     expect(toErrorCode({ message: "boom" })).toBe("GENERIC");
