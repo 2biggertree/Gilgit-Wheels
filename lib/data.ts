@@ -147,3 +147,20 @@ export async function getDealer(slug: string): Promise<Dealer | null> {
   if (error) throw error;
   return data as Dealer | null;
 }
+
+/** Live ad ids and dealer slugs for sitemap.xml. */
+export async function getSitemapData(): Promise<{ listings: { id: string; updated_at: string }[]; dealers: { slug: string }[] }> {
+  "use cache";
+  cacheTag(TAGS.listings);
+  cacheLife("hours");
+
+  const db = createSupabasePublic();
+  if (!db) return { listings: [], dealers: [] };
+  const [listings, dealers] = await Promise.all([
+    db.from("listings_public").select("id, updated_at").eq("status", "live").order("published_at", { ascending: false }).limit(5000),
+    db.from("dealers").select("slug").limit(1000),
+  ]);
+  if (listings.error) throw listings.error;
+  if (dealers.error) throw dealers.error;
+  return { listings: listings.data ?? [], dealers: dealers.data ?? [] };
+}

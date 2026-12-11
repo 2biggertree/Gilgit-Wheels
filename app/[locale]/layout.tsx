@@ -6,6 +6,7 @@ import { getDictionary, getLocale } from "./dictionaries";
 import { dirOf, locales } from "@/lib/i18n";
 import { LangSwitch } from "@/components/LangSwitch";
 import { AccountSlot } from "@/components/AccountSlot";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export async function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -17,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.meta.title, template: `%s · ${t.brand}` },
     description: t.meta.description,
     applicationName: t.brand,
+    icons: { apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: t.brand, statusBarStyle: "default" },
     alternates: { languages: { en: "/en", ur: "/ur" } },
   };
 }
@@ -77,6 +80,11 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
             <Link href={`/${locale}/privacy`} className="underline">{t.footer.privacy}</Link>
           </p>
         </footer>
+        <ServiceWorkerRegister />
+        {process.env.NEXT_PUBLIC_ANALYTICS_DOMAIN && (
+          // Privacy-friendly analytics (Plausible): no cookies. Only loads when a domain is configured.
+          <script defer data-domain={process.env.NEXT_PUBLIC_ANALYTICS_DOMAIN} src="https://plausible.io/js/script.js" />
+        )}
       </body>
     </html>
   );
