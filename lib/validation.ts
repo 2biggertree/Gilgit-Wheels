@@ -42,6 +42,8 @@ export type PhotoRef = z.infer<typeof photoRef>;
 
 export const newListing = listingFields.extend({
   id: z.uuid(),
+  /** Seller's WhatsApp number as typed; normalised to +92… on the server. */
+  whatsapp: z.string().trim().min(10).max(20),
   photos: z.array(photoRef).min(1).max(MAX_PHOTOS),
 });
 export type NewListing = z.infer<typeof newListing>;
@@ -55,6 +57,7 @@ export type ListingErrorCode =
   | "CHASSIS_FLAGGED"
   | "MODEL_MAKE_MISMATCH"
   | "BANNED"
+  | "WHATSAPP_REQUIRED"
   | "NOT_FOUND"
   | "STATUS_CHANGE_NOT_ALLOWED"
   | "GENERIC";
@@ -65,6 +68,7 @@ const DB_CODES: ListingErrorCode[] = [
   "CHASSIS_FLAGGED",
   "MODEL_MAKE_MISMATCH",
   "STATUS_CHANGE_NOT_ALLOWED",
+  "WHATSAPP_REQUIRED",
 ];
 
 /** Map a Postgres/PostgREST error to one of our codes. */

@@ -4,55 +4,56 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { fill, type Locale } from "@/lib/i18n";
-import { formatPkMobile, normalizePkMobile } from "@/lib/phone";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 type T = Dictionary["login"];
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 function errorKey(err: { status?: number; code?: string } | null): keyof T["errors"] {
   if (!err) return "generic";
-  if (err.status === 429 || err.code === "over_sms_send_rate_limit" || err.code === "over_request_rate_limit") {
+  if (err.status === 429 || err.code === "over_email_send_rate_limit" || err.code === "over_request_rate_limit") {
     return "rateLimited";
   }
   if (err.code === "otp_expired" || err.status === 403 || err.status === 401) return "invalidCode";
   return "generic";
 }
 
-/** Two steps: phone number -> SMS code. One account per number (Supabase Auth). */
+/** Two steps: email address -> 6-digit code from the email. No password. */
 export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; configured: boolean }) {
   const router = useRouter();
-  const [step, setStep] = useState<"phone" | "code">("phone");
-  const [rawPhone, setRawPhone] = useState("");
-  const [phone, setPhone] = useState<string | null>(null);
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [rawEmail, setRawEmail] = useState("");
+  const [email, setEmail] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(configured ? null : t.errors.notConfigured);
 
   async function sendCode(e?: FormEvent) {
     e?.preventDefault();
-    const normalized = normalizePkMobile(rawPhone);
-    if (!normalized) return setError(t.errors.invalidPhone);
+    const address = (email ?? rawEmail).trim().toLowerCase();
+    if (!EMAIL.test(address)) return setError(t.errors.invalidEmail);
     const supabase = getSupabaseBrowser();
     if (!supabase) return setError(t.errors.notConfigured);
 
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOtp({ phone: normalized });
+    const { error: err } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     setBusy(false);
     if (err) return setError(t.errors[errorKey(err)]);
-    setPhone(normalized);
+    setEmail(address);
     setStep("code");
   }
 
   async function verify(e: FormEvent) {
     e.preventDefault();
     const supabase = getSupabaseBrowser();
-    if (!supabase || !phone) return;
+    if (!supabase || !email) return;
     if (!/^\d{6}$/.test(code)) return setError(t.errors.invalidCode);
 
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+    const { error: err } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
     if (err) {
       setBusy(false);
       return setError(t.errors[errorKey(err)]);
@@ -71,21 +72,23 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
 
   return (
     <div className="space-y-4">
-      {step === "phone" ? (
+      {step === "email" ? (
         <form onSubmit={sendCode} className="space-y-4" noValidate>
           <label className="block space-y-1">
-            <span className="font-medium">{t.phoneLabel}</span>
+            <span className="font-medium">{t.emailLabel}</span>
             <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               dir="ltr"
-              placeholder="0300 1234567"
-              value={rawPhone}
-              onChange={(e) => setRawPhone(e.target.value)}
+              placeholder="name@example.com"
+              value={rawEmail}
+              onChange={(e) => setRawEmail(e.target.value)}
               className={input}
             />
-            <span className="block text-sm text-stone-500">{t.phoneHint}</span>
+            <span className="block text-sm text-stone-500">{t.emailHint}</span>
           </label>
           <button type="submit" disabled={busy || !configured} className={button}>
             {busy ? t.sending : t.sendCode}
@@ -94,7 +97,7 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
       ) : (
         <form onSubmit={verify} className="space-y-4" noValidate>
           <p className="text-stone-600">
-            {fill(t.codeSentTo, { phone: "⁦" + formatPkMobile(phone!) + "⁩" })}
+            {fill(t.codeSentTo, { email: "⁦" + email + "⁩" })}
           </p>
           <label className="block space-y-1">
             <span className="font-medium">{t.codeLabel}</span>
@@ -119,7 +122,8 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
               type="button"
               className="text-brand underline"
               onClick={() => {
-                setStep("phone");
+                setStep("email");
+                setEmail(null);
                 setCode("");
                 setError(null);
               }}
