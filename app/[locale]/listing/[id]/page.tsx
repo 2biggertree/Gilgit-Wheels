@@ -8,6 +8,7 @@ import { BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, label } f
 import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
+import { ReportForm } from "@/components/ReportForm";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/listing/[id]">): Promise<Metadata> {
@@ -157,6 +158,8 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-1">{tl.private}</p>
         )}
       </section>
+
+      <ReportForm listingId={l.id} t={t.report} />
 
       {/* Contact bar: fixed to the bottom on phones. */}
       {!sold && l.contact_phone && (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSessionUser } from "@/lib/supabase/server";
+import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import type { Locale } from "@/lib/i18n";
 import { LogoutButton } from "./LogoutButton";
 
@@ -16,6 +16,7 @@ export async function AccountSlot({
   myAdsLabel: string;
 }) {
   const user = await getSessionUser();
+  const isAdmin = user ? ((await (await createSupabaseServer())?.rpc("is_admin"))?.data ?? false) === true : false;
 
   if (!user) {
     return (
@@ -27,6 +28,11 @@ export async function AccountSlot({
 
   return (
     <span className="flex items-center gap-2">
+      {isAdmin && (
+        <Link href={`/${locale}/admin`} className="rounded-md border border-white/40 px-2.5 py-1">
+          Admin
+        </Link>
+      )}
       <Link href={`/${locale}/my-ads`} className="rounded-md bg-white px-3 py-1 font-medium text-brand-dark">
         {myAdsLabel}
       </Link>

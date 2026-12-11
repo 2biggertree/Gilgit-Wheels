@@ -10,6 +10,7 @@ export function ListingCard({
   noPhotoLabel,
   soldLabel,
   warning,
+  verifiedLabel,
 }: {
   listing: ListingCardData;
   locale: Locale;
@@ -17,6 +18,8 @@ export function ListingCard({
   soldLabel: string;
   /** Shown in amber under the badge, e.g. an NCP drive warning. */
   warning?: string;
+  /** Accessible label for the verified-dealer tick. */
+  verifiedLabel?: string;
 }) {
   return (
     <Link
@@ -44,7 +47,12 @@ export function ListingCard({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-1 py-0.5">
-        <h3 className="truncate font-semibold" dir="auto">{carTitle(listing)}</h3>
+        <h3 className="truncate font-semibold" dir="auto">
+          {carTitle(listing)}
+          {listing.dealer_verified && (
+            <span className="ms-1 text-brand" title={verifiedLabel} aria-label={verifiedLabel}>✓</span>
+          )}
+        </h3>
         <p className="text-lg font-bold text-brand-dark">{formatPrice(listing.price_pkr, locale)}</p>
         <p className="truncate text-sm text-stone-600">
           {locale === "ur" ? listing.town_ur : listing.town_en}

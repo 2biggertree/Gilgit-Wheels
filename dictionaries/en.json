@@ -47,7 +47,12 @@
       "rateLimited": "Too many tries. Please wait a minute.",
       "generic": "Something went wrong. Please try again.",
       "notConfigured": "Sign-in is not set up yet on this server."
-    }
+    },
+    "agreePrefix": "By creating an account you accept our",
+    "terms": "Terms",
+    "and": "and",
+    "privacy": "Privacy Policy",
+    "agreeSuffix": ""
   },
   "nav2": {
     "myAds": "My ads"
@@ -227,5 +232,83 @@
     "whatsapp": "WhatsApp",
     "notFound": "Dealer not found.",
     "seeAll": "See all ads from this dealer"
+  },
+  "report": {
+    "open": "Report this ad",
+    "title": "What is wrong with this ad?",
+    "reason": "Reason",
+    "details": "Details (optional)",
+    "send": "Send report",
+    "sending": "Sending…",
+    "thanks": "Thank you. Our team will look at this ad.",
+    "reasons": {
+      "fake": "Fake or misleading ad",
+      "stolen": "Possibly stolen vehicle",
+      "wrong_status": "Wrong paperwork status",
+      "wrong_price": "Wrong price",
+      "sold": "Already sold",
+      "scam": "Scam or asking for money upfront",
+      "other": "Something else"
+    },
+    "errors": {
+      "REPORT_RATE_LIMIT": "Too many reports in a short time. Please try again later.",
+      "REPORT_DUPLICATE": "You already reported this ad. Thank you.",
+      "INVALID": "Please choose a reason.",
+      "GENERIC": "Could not send the report. Please try again."
+    }
+  },
+  "legal": {
+    "draft": "Draft text. The final wording will be confirmed with our lawyer before launch.",
+    "updated": "Last updated: December 2026",
+    "termsTitle": "Terms of use",
+    "privacyTitle": "Privacy policy",
+    "terms": [
+      {
+        "h": "What GilgitWheels is",
+        "p": "GilgitWheels is a notice board where sellers list vehicles and buyers contact them. We do not own, inspect, sell or guarantee any vehicle, and we are not a party to any sale."
+      },
+      {
+        "h": "Your account",
+        "p": "You are responsible for what you post under your account. Keep your password private. We may hide ads or block accounts that break these terms."
+      },
+      {
+        "h": "Ads must be true",
+        "p": "Only post vehicles you are allowed to sell. Photos, price, paperwork status and chassis number must be accurate. Fake, duplicate, stolen or misleading ads are removed and the account may be blocked."
+      },
+      {
+        "h": "Paperwork status",
+        "p": "Each ad shows a paperwork status chosen by the seller (for example custom-paid or NCP). We show where that status may be driven as general guidance only. It is not legal advice. Always check with the Excise department or a lawyer before you buy."
+      },
+      {
+        "h": "Meeting and paying",
+        "p": "Meet in a public place, inspect the vehicle and check original documents. Never send money before seeing the vehicle. GilgitWheels does not handle payments."
+      },
+      {
+        "h": "Changes",
+        "p": "We may update these terms. Continued use means you accept the new version."
+      }
+    ],
+    "privacy": [
+      {
+        "h": "What we collect",
+        "p": "Your email address and password (stored securely, never in plain text), the WhatsApp number you give for your ads, and the ads and photos you post."
+      },
+      {
+        "h": "What is public",
+        "p": "Your ads, photos, town and the WhatsApp or phone number on the ad are visible to everyone. Your email address is never shown publicly."
+      },
+      {
+        "h": "How we use it",
+        "p": "To run the marketplace, review ads, prevent fraud and contact you about your account. We do not sell your data."
+      },
+      {
+        "h": "Who can see it",
+        "p": "Our admins can see your account details to review ads and reports. Our hosting providers (Vercel and Supabase) process data on our behalf."
+      },
+      {
+        "h": "Your choices",
+        "p": "You can delete your ads at any time from My ads. To delete your account or data, contact us."
+      }
+    ]
   }
 }

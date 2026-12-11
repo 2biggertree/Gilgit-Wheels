@@ -1,0 +1,127 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { createSupabaseServer } from "@/lib/supabase/server";
+import { TAGS } from "@/lib/data";
+import { normalizePkMobile } from "@/lib/phone";
+import { z } from "zod";
+
+// Staff-only actions. Every one re-checks is_admin() on the server, and the
+// database enforces it again through RLS and writes the admin_log rows.
+
+const BACK = /^\/(en|ur)\/admin(\/[a-z]+)?(\?[\w=&%.-]*)?$/;
+
+async function adminClient() {
+  const supabase = await createSupabaseServer();
+  if (!supabase) redirect("/");
+  const { data } = await supabase.rpc("is_admin");
+  if (data !== true) redirect("/");
+  return supabase;
+}
+
+/** Back to the admin page the form came from, with an optional error shown on it. */
+function back(form: FormData, error?: string): never {
+  const to = String(form.get("returnTo") ?? "");
+  const base = BACK.test(to) ? to.split("?")[0] : "/en/admin";
+  redirect(error ? `${base}?error=${encodeURIComponent(error)}` : base);
+}
+
+const uuid = z.string().uuid();
+
+export async function setListingStatus(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  const status = z.enum(["live", "hidden", "sold", "deleted"]).safeParse(form.get("status"));
+  if (!id.success || !status.success) back(form, "Invalid request.");
+  const { error } = await supabase.from("listings").update({ status: status.data }).eq("id", id.data);
+  if (error) back(form, error.message);
+  updateTag(TAGS.listings);
+  updateTag(TAGS.listing(id.data));
+  back(form);
+}
+
+export async function resolveReport(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  const status = z.enum(["actioned", "dismissed"]).safeParse(form.get("status"));
+  const hideListing = uuid.safeParse(form.get("hideListing"));
+  if (!id.success || !status.success) back(form, "Invalid request.");
+  if (hideListing.success) {
+    const { error } = await supabase.from("listings").update({ status: "hidden" }).eq("id", hideListing.data);
+    if (error) back(form, error.message);
+    updateTag(TAGS.listings);
+    updateTag(TAGS.listing(hideListing.data));
+  }
+  const { error } = await supabase.from("reports").update({ status: status.data }).eq("id", id.data);
+  if (error) back(form, error.message);
+  back(form);
+}
+
+export async function setBanned(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const banned = form.get("banned") === "true";
+  const { error } = await supabase.from("profiles").update({ banned }).eq("id", id.data);
+  if (error) back(form, error.message);
+  updateTag(TAGS.listings); // banned sellers' ads leave the public view
+  back(form);
+}
+
+const dealerForm = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  name: z.string().trim().min(2).max(80),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/),
+  town_id: z.coerce.number().int().positive(),
+  whatsapp: z.string().trim().min(10).max(20),
+});
+
+export async function createDealer(form: FormData) {
+  const supabase = await adminClient();
+  const parsed = dealerForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) back(form, "Check the dealer details (slug: letters, numbers, dashes; at least 3 characters).");
+  const whatsapp = normalizePkMobile(parsed.data.whatsapp);
+  if (!whatsapp) back(form, "Enter a valid Pakistani mobile number.");
+  const { data: owner } = await supabase.from("profiles").select("id").ilike("email", parsed.data.email).maybeSingle();
+  if (!owner) back(form, "No account with that email. The dealer must sign up first.");
+  const { error } = await supabase.from("dealers").insert({
+    owner_id: owner.id,
+    name: parsed.data.name,
+    slug: parsed.data.slug,
+    town_id: parsed.data.town_id,
+    whatsapp,
+  });
+  if (error) back(form, error.code === "23505" ? "That slug or account already has a dealer profile." : error.message);
+  updateTag(TAGS.listings);
+  back(form);
+}
+
+export async function setDealerVerified(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const verified = form.get("verified") === "true";
+  const { error } = await supabase.from("dealers").update({ verified }).eq("id", id.data);
+  if (error) back(form, error.message);
+  updateTag(TAGS.listings);
+  back(form);
+}
+
+export async function flagChassis(form: FormData) {
+  const supabase = await adminClient();
+  const raw = String(form.get("chassis") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (raw.length < 5) back(form, "Enter the full chassis number.");
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  const { error } = await supabase.from("flagged_chassis").upsert({ chassis_no: raw, note });
+  if (error) back(form, error.message);
+  back(form);
+}
+
+export async function unflagChassis(form: FormData) {
+  const supabase = await adminClient();
+  const chassis = String(form.get("chassis") ?? "");
+  const { error } = await supabase.from("flagged_chassis").delete().eq("chassis_no", chassis);
+  if (error) back(form, error.message);
+  back(form);
+}

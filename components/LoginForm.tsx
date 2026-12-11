@@ -117,6 +117,15 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
         </button>
       </p>
 
+      {signup && (
+        <p className="text-center text-xs text-stone-500">
+          {t.agreePrefix}{" "}
+          <a href={`/${locale}/terms`} className="underline" target="_blank">{t.terms}</a> {t.and}{" "}
+          <a href={`/${locale}/privacy`} className="underline" target="_blank">{t.privacy}</a>
+          {t.agreeSuffix && <> {t.agreeSuffix}</>}
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
