@@ -7,6 +7,7 @@ import { carTitle, formatKm, formatPrice, formatRupees, photoUrl } from "@/lib/f
 import { BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, label } from "@/lib/options";
 import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
+import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/listing/[id]">): Promise<Metadata> {
@@ -144,8 +145,12 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="font-semibold">{tl.seller}</h2>
         {l.dealer_name ? (
           <p className="mt-1">
-            {/* Sprint 3: link to /dealer/[slug] once dealer pages exist. */}
-            {l.dealer_name} · {tl.dealer}
+            {l.dealer_slug ? (
+              <Link href={`/${locale}/dealer/${l.dealer_slug}`} className="font-medium text-brand underline" dir="auto">{l.dealer_name}</Link>
+            ) : (
+              l.dealer_name
+            )}{" "}
+            · {tl.dealer}
             {l.dealer_verified && <span className="ms-2 rounded bg-brand-soft px-1.5 py-0.5 text-xs font-semibold text-brand-dark">✓ {tl.verified}</span>}
           </p>
         ) : (

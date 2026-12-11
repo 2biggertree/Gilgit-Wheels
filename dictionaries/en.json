@@ -9,7 +9,8 @@
     "login": "Log in",
     "logout": "Log out",
     "myAccount": "My account",
-    "language": "اردو"
+    "language": "اردو",
+    "search": "Search"
   },
   "home": {
     "headline": "Cars, jeeps and pickups for sale in the north",
@@ -177,5 +178,54 @@
     "tagline": "The car marketplace for the north.",
     "terms": "Terms",
     "privacy": "Privacy"
+  },
+  "search": {
+    "title": "Find a car",
+    "filters": "Filters",
+    "apply": "Show results",
+    "reset": "Clear all",
+    "q": "Make, model or variant",
+    "make": "Make",
+    "model": "Model",
+    "any": "Any",
+    "yearMin": "Year from",
+    "yearMax": "Year to",
+    "priceMin": "Min price (lac)",
+    "priceMax": "Max price (lac)",
+    "district": "District",
+    "town": "Town",
+    "body": "Body type",
+    "fuel": "Fuel",
+    "transmission": "Transmission",
+    "paperwork": "Paperwork",
+    "use": "Where will you drive it?",
+    "useHint": "We warn you about ads whose paperwork may not allow driving there.",
+    "sort": "Sort by",
+    "sorts": {
+      "newest": "Newest first",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "year_desc": "Newest model",
+      "mileage_asc": "Lowest mileage"
+    },
+    "results": "{n} cars found",
+    "one": "1 car found",
+    "none": "No cars match these filters. Try removing some.",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {p} of {n}",
+    "ncpWarn": "May not be legal to drive in {district}. Check the rules first.",
+    "ncpBanner": "Some of these ads are NCP and may not be legal to drive in {district}. Check before you buy.",
+    "searchTitle": "Search cars"
+  },
+  "dealer": {
+    "title": "Dealer",
+    "verified": "Verified dealer",
+    "adsBy": "Cars from {name}",
+    "none": "This dealer has no live ads right now.",
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "notFound": "Dealer not found.",
+    "seeAll": "See all ads from this dealer"
   }
 }

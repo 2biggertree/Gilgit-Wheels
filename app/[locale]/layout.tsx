@@ -40,6 +40,9 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
               {t.brand}
             </Link>
             <div className="ms-auto flex items-center gap-2 text-sm">
+              <Link href={`/${locale}/search`} className="rounded-md border border-white/40 px-2.5 py-1">
+                {t.nav.search}
+              </Link>
               <Link href={`/${locale}/post`} className="rounded-md bg-amber-400 px-3 py-1 font-semibold text-stone-900">
                 {t.nav.postAd}
               </Link>
