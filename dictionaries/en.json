@@ -28,20 +28,21 @@
     }
   },
   "login": {
-    "title": "Log in or sign up",
+    "title": "Log in or create an account",
     "emailLabel": "Email address",
-    "emailHint": "We will email you a 6-digit code. No password needed.",
-    "sendCode": "Send code",
-    "sending": "Sending…",
-    "codeLabel": "6-digit code",
-    "codeSentTo": "We emailed a code to {email}. Check your spam folder too.",
-    "verify": "Verify",
-    "verifying": "Checking…",
-    "changeNumber": "Change email",
-    "resend": "Send again",
+    "passwordLabel": "Password",
+    "passwordHint": "At least 6 characters.",
+    "logIn": "Log in",
+    "signUp": "Create account",
+    "working": "Please wait…",
+    "noAccount": "New here?",
+    "haveAccount": "Already have an account?",
     "errors": {
       "invalidEmail": "Enter a valid email address.",
-      "invalidCode": "That code is wrong or has expired.",
+      "wrongLogin": "Email or password is wrong.",
+      "emailTaken": "This email already has an account. Log in instead.",
+      "weakPassword": "Password must be at least 6 characters.",
+      "notConfirmed": "This account needs email confirmation, which is not available yet. Please try again later.",
       "rateLimited": "Too many tries. Please wait a minute.",
       "generic": "Something went wrong. Please try again.",
       "notConfigured": "Sign-in is not set up yet on this server."
@@ -114,7 +115,7 @@
     "successLive": "Your ad is live.",
     "viewAd": "View ad",
     "goMyAds": "Go to my ads",
-    "loginFirst": "Log in with your email to post an ad."
+    "loginFirst": "Log in or create an account to post an ad."
   },
   "errors": {
     "NOT_SIGNED_IN": "Please log in again.",
