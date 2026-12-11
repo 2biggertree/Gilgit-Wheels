@@ -39,7 +39,7 @@ export default async function HomePage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {latest.map((l) => (
-              <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} />
+              <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} verifiedLabel={t.dealer.verified} />
             ))}
           </div>
         </section>

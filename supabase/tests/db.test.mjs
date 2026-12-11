@@ -158,5 +158,17 @@ await expectOk('admin approves email seller ad', C, `update public.listings set 
 await expectOk('public contact number is the seller WhatsApp', 'anon', `select contact_phone from public.listings_public where id='${d1?.[0]?.id}'`, r => r[0]?.contact_phone === '+923451234567');
 
 console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
 
+// Report limits
+const rl = (h) => `insert into public.reports (listing_id, reason, ip_hash) values ('${a1id}', 'scam', '${h}')`;
+await expectOk('report from new ip ok', 'anon', rl('h1'));
+await expectErr('same ip cannot report same ad twice in a day', 'anon', rl('h1'), 'REPORT_DUPLICATE');
+for (const h of ['h2', 'h3', 'h4', 'h5']) await expectOk('report from ' + h, 'anon', rl(h));
+await expectOk('open reports counted', C, `select count(*)::int n from public.reports where status='open'`, r => r[0].n >= 6);
+await expectOk('admin resolves report (logged)', C,
+  `update public.reports set status='actioned' where ip_hash='h2' returning resolved_by`, r => r[0].resolved_by === C);
+await expectOk('resolution log exists', C, `select count(*)::int n from public.admin_log where action='report_actioned'`, r => r[0].n === 1);
+
+console.log(`
+${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
