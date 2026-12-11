@@ -3,60 +3,55 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
-import { fill, type Locale } from "@/lib/i18n";
+import { type Locale } from "@/lib/i18n";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 type T = Dictionary["login"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIN_PASSWORD = 6;
 
 function errorKey(err: { status?: number; code?: string } | null): keyof T["errors"] {
   if (!err) return "generic";
-  if (err.status === 429 || err.code === "over_email_send_rate_limit" || err.code === "over_request_rate_limit") {
-    return "rateLimited";
-  }
-  if (err.code === "otp_expired" || err.status === 403 || err.status === 401) return "invalidCode";
+  if (err.code === "invalid_credentials") return "wrongLogin";
+  if (err.code === "user_already_exists" || err.code === "email_exists") return "emailTaken";
+  if (err.code === "weak_password") return "weakPassword";
+  if (err.code === "email_not_confirmed") return "notConfirmed";
+  if (err.status === 429) return "rateLimited";
   return "generic";
 }
 
-/** Two steps: email address -> 6-digit code from the email. No password. */
+/** Email + password. One form; the user switches between logging in and creating an account. */
 export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; configured: boolean }) {
   const router = useRouter();
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [rawEmail, setRawEmail] = useState("");
-  const [email, setEmail] = useState<string | null>(null);
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(configured ? null : t.errors.notConfigured);
 
-  async function sendCode(e?: FormEvent) {
-    e?.preventDefault();
-    const address = (email ?? rawEmail).trim().toLowerCase();
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const address = email.trim().toLowerCase();
     if (!EMAIL.test(address)) return setError(t.errors.invalidEmail);
+    if (password.length < MIN_PASSWORD) return setError(t.errors.weakPassword);
     const supabase = getSupabaseBrowser();
     if (!supabase) return setError(t.errors.notConfigured);
 
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
-    setBusy(false);
-    if (err) return setError(t.errors[errorKey(err)]);
-    setEmail(address);
-    setStep("code");
-  }
-
-  async function verify(e: FormEvent) {
-    e.preventDefault();
-    const supabase = getSupabaseBrowser();
-    if (!supabase || !email) return;
-    if (!/^\d{6}$/.test(code)) return setError(t.errors.invalidCode);
-
-    setBusy(true);
-    setError(null);
-    const { error: err } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
-    if (err) {
+    const result =
+      mode === "signup"
+        ? await supabase.auth.signUp({ email: address, password })
+        : await supabase.auth.signInWithPassword({ email: address, password });
+    if (result.error) {
       setBusy(false);
-      return setError(t.errors[errorKey(err)]);
+      return setError(t.errors[errorKey(result.error)]);
+    }
+    if (!result.data.session) {
+      // Server still requires email confirmation: no session was issued.
+      setBusy(false);
+      return setError(t.errors.notConfirmed);
     }
     // Return to the page that sent the user here (?next=/ur/post), same-site paths only.
     const next = new URLSearchParams(window.location.search).get("next");
@@ -67,75 +62,60 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
 
   const input =
     "w-full rounded-lg border border-stone-300 bg-white px-3 py-3 text-lg outline-none focus:border-brand focus:ring-2 focus:ring-brand/30";
-  const button =
-    "w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
+  const signup = mode === "signup";
 
   return (
     <div className="space-y-4">
-      {step === "email" ? (
-        <form onSubmit={sendCode} className="space-y-4" noValidate>
-          <label className="block space-y-1">
-            <span className="font-medium">{t.emailLabel}</span>
-            <input
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              dir="ltr"
-              placeholder="name@example.com"
-              value={rawEmail}
-              onChange={(e) => setRawEmail(e.target.value)}
-              className={input}
-            />
-            <span className="block text-sm text-stone-500">{t.emailHint}</span>
-          </label>
-          <button type="submit" disabled={busy || !configured} className={button}>
-            {busy ? t.sending : t.sendCode}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={verify} className="space-y-4" noValidate>
-          <p className="text-stone-600">
-            {fill(t.codeSentTo, { email: "⁦" + email + "⁩" })}
-          </p>
-          <label className="block space-y-1">
-            <span className="font-medium">{t.codeLabel}</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="\d{6}"
-              maxLength={6}
-              dir="ltr"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              className={`${input} tracking-[0.5em] text-center`}
-              autoFocus
-            />
-          </label>
-          <button type="submit" disabled={busy} className={button}>
-            {busy ? t.verifying : t.verify}
-          </button>
-          <div className="flex justify-between text-sm">
-            <button
-              type="button"
-              className="text-brand underline"
-              onClick={() => {
-                setStep("email");
-                setEmail(null);
-                setCode("");
-                setError(null);
-              }}
-            >
-              {t.changeNumber}
-            </button>
-            <button type="button" className="text-brand underline" disabled={busy} onClick={() => sendCode()}>
-              {t.resend}
-            </button>
-          </div>
-        </form>
-      )}
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <label className="block space-y-1">
+          <span className="font-medium">{t.emailLabel}</span>
+          <input
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            dir="ltr"
+            placeholder="name@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={input}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="font-medium">{t.passwordLabel}</span>
+          <input
+            type="password"
+            autoComplete={signup ? "new-password" : "current-password"}
+            dir="ltr"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={input}
+          />
+          {signup && <span className="block text-sm text-stone-500">{t.passwordHint}</span>}
+        </label>
+        <button
+          type="submit"
+          disabled={busy || !configured}
+          className="w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        >
+          {busy ? t.working : signup ? t.signUp : t.logIn}
+        </button>
+      </form>
+
+      <p className="text-center text-sm text-stone-600">
+        {signup ? t.haveAccount : t.noAccount}{" "}
+        <button
+          type="button"
+          className="text-brand underline"
+          onClick={() => {
+            setMode(signup ? "login" : "signup");
+            setError(null);
+          }}
+        >
+          {signup ? t.logIn : t.signUp}
+        </button>
+      </p>
 
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
