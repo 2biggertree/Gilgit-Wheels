@@ -5,6 +5,7 @@ import { getDictionary, getLocale } from "../../../dictionaries";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { getReferenceData } from "@/lib/data";
 import { listingFields } from "@/lib/validation";
+import { PhotoEditor } from "@/components/PhotoEditor";
 import { PostWizard } from "@/components/PostWizard";
 import { LoginPrompt } from "@/components/LoginPrompt";
 
@@ -44,8 +45,13 @@ async function EditGate({ params }: { params: Promise<{ id: string }> }) {
   const initial = listingFields.safeParse(data);
   if (!initial.success) notFound();
 
-  const reference = await getReferenceData();
+  const [reference, photos] = await Promise.all([
+    getReferenceData(),
+    supabase!.from("listing_photos").select("position, path, thumb_path, width, height").eq("listing_id", id).order("position"),
+  ]);
   return (
+    <div className="space-y-6">
+    <PhotoEditor listingId={id} userId={user.id} initial={photos.data ?? []} t={t.post} errorsT={t.errors} />
     <PostWizard
       locale={locale}
       userId={user.id}
@@ -54,5 +60,6 @@ async function EditGate({ params }: { params: Promise<{ id: string }> }) {
       errorsT={t.errors}
       edit={{ id, initial: initial.data, requeueNote: t.myAds.editRequeues }}
     />
+    </div>
   );
 }

@@ -130,6 +130,8 @@ await expectOk('admin sees report', C, `select count(*)::int n from public.repor
 
 await expectOk('owner adds photo', A,
   `insert into public.listing_photos (listing_id, position, path, thumb_path) values ('${a1id}', 0, 'p', 't') returning id`);
+await expectOk('adding a photo re-queued the live ad', A, `select status from public.listings where id='${a1id}'`, r => r[0].status === 'pending');
+await expectOk('admin approves it again', C, `update public.listings set status='live' where id='${a1id}' returning status`, r => r[0].status === 'live');
 await expectOk('anon sees photo of live ad', 'anon', `select count(*)::int n from public.listing_photos`, r => r[0].n === 1);
 await expectErr('other user cannot add photo', B,
   `insert into public.listing_photos (listing_id, position, path, thumb_path) values ('${a1id}', 1, 'p', 't')`, 'row-level security');
@@ -157,7 +159,21 @@ const d1 = await expectOk('email seller can post once WhatsApp is set', D, ins(D
 await expectOk('admin approves email seller ad', C, `update public.listings set status='live' where id='${d1?.[0]?.id}' returning status`, r => r[0].status === 'live');
 await expectOk('public contact number is the seller WhatsApp', 'anon', `select contact_phone from public.listings_public where id='${d1?.[0]?.id}'`, r => r[0]?.contact_phone === '+923451234567');
 
-console.log(`\n${pass} passed, ${fail} failed`);
+// Photo edits
+const d1id = d1?.[0]?.id;
+const ph = (uid, lid, ...names) => `'${JSON.stringify(names.map((n) => ({ path: `${uid}/${lid}/${n}.webp`, thumb_path: `${uid}/${lid}/${n}_t.webp`, width: 10, height: 10 })))}'::jsonb`;
+await expectOk('owner sets photos', D, `select public.set_listing_photos('${d1id}', ${ph(D, d1id, 'a', 'b')})`);
+await expectOk('photo change on a live ad re-queues it', D, `select status from public.listings where id='${d1id}'`, r => r[0].status === 'pending');
+await expectOk('photos keep the given order', D, `select path, position from public.listing_photos where listing_id='${d1id}' order by position`,
+  r => r.length === 2 && r[0].path.endsWith('a.webp') && r[1].position === 1);
+await expectErr('photo paths must be in own folder', D, `select public.set_listing_photos('${d1id}', ${ph(B, d1id, 'a')})`, 'INVALID');
+await expectErr('empty photo list refused', D, `select public.set_listing_photos('${d1id}', '[]'::jsonb)`, 'INVALID');
+await expectErr('cannot change another seller photos', B, `select public.set_listing_photos('${d1id}', ${ph(B, d1id, 'z')})`, 'NOT_FOUND');
+await expectErr('anon cannot call photo function', 'anon', `select public.set_listing_photos('${d1id}', ${ph(D, d1id, 'z')})`, 'permission denied');
+await expectOk('admin re-approves after photo change', C, `update public.listings set status='live' where id='${d1id}' returning status`, r => r[0].status === 'live');
+await expectOk('direct photo delete by owner', D, `delete from public.listing_photos where listing_id='${d1id}' and position=1 returning id`, r => r.length === 1);
+await expectOk('direct photo delete also re-queues', D, `select status from public.listings where id='${d1id}'`, r => r[0].status === 'pending');
+
 
 // Report limits
 const rl = (h) => `insert into public.reports (listing_id, reason, ip_hash) values ('${a1id}', 'scam', '${h}')`;
@@ -169,6 +185,5 @@ await expectOk('admin resolves report (logged)', C,
   `update public.reports set status='actioned' where ip_hash='h2' returning resolved_by`, r => r[0].resolved_by === C);
 await expectOk('resolution log exists', C, `select count(*)::int n from public.admin_log where action='report_actioned'`, r => r[0].n === 1);
 
-console.log(`
-${pass} passed, ${fail} failed`);
+console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

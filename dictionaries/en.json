@@ -86,7 +86,11 @@
       "makeCover": "Make main",
       "remove": "Remove",
       "failed": "This photo could not be read. Try another one.",
-      "editNote": "Photos can't be changed after posting yet. To change photos, delete this ad and post it again."
+      "save": "Save photos",
+      "saved": "Photos saved.",
+      "requeued": "Photos saved. Your ad will go live again after a quick check.",
+      "needOne": "Keep at least one photo.",
+      "changeNote": "Changing photos sends a live ad back for a quick review."
     },
     "fields": {
       "make": "Make",

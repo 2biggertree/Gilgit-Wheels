@@ -375,7 +375,7 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", reference, t,
 
       {edit && step === steps[0] && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {edit.requeueNote} {t.photos.editNote}
+          {edit.requeueNote}
         </p>
       )}
 

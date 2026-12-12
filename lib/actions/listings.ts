@@ -1,12 +1,16 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { z } from "zod";
+import { MAX_PHOTOS } from "@/lib/options";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { TAGS } from "@/lib/data";
 import { normalizePkMobile } from "@/lib/phone";
 import {
   listingFields,
   newListing,
+  photoRef,
+  type PhotoRef,
   toErrorCode,
   type ListingErrorCode,
   type ListingFields,
@@ -114,4 +118,30 @@ export async function setListingStatus(id: string, status: "sold" | "deleted"): 
 
   refresh(id);
   return { ok: true };
+}
+
+/**
+ * Replace an ad's photos (first one is the main photo). New files are already in
+ * storage; files no longer used are removed. An unverified seller's live ad
+ * goes back to review.
+ */
+export async function updatePhotos(id: string, input: PhotoRef[]): Promise<ActionResult<{ status: string }>> {
+  const user = await getSessionUser();
+  const supabase = await createSupabaseServer();
+  if (!user || !supabase) return fail("NOT_SIGNED_IN");
+
+  const parsed = z.array(photoRef).min(1).max(MAX_PHOTOS).safeParse(input);
+  if (!parsed.success || !z.uuid().safeParse(id).success) return fail("INVALID");
+
+  const { data: before } = await supabase.from("listing_photos").select("path, thumb_path").eq("listing_id", id);
+  const { error } = await supabase.rpc("set_listing_photos", { p_listing: id, p_photos: parsed.data });
+  if (error) return fail(error.message.includes("NOT_FOUND") ? "NOT_FOUND" : toErrorCode(error));
+
+  const kept = new Set(parsed.data.flatMap((p) => [p.path, p.thumb_path]));
+  const unused = (before ?? []).flatMap((p) => [p.path, p.thumb_path]).filter((path) => !kept.has(path));
+  if (unused.length) await supabase.storage.from("listing-photos").remove(unused);
+
+  const { data } = await supabase.from("listings").select("status").eq("id", id).maybeSingle();
+  refresh(id);
+  return { ok: true, status: data?.status ?? "pending" };
 }

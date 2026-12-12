@@ -63,6 +63,6 @@ supabase/tests/        PGlite database tests
 ## Data rules that live in the database
 
 - **Paperwork rules are data.** `paperwork_statuses.allowed_district_ids` decides where an ad with that status may be posted; `drive_note_en/ur` is the "where it can be driven" text. The seeded values are **placeholders until the lawyer and GB Excise confirm the 2026 rules**: change the table, not the code.
-- **Moderation:** new ads are `pending` unless the seller is a verified dealer. Owners can only mark their ads sold or deleted; editing a live ad sends it back to review. Admin status changes, bans and dealer verification are written to `admin_log` automatically.
+- **Moderation:** new ads are `pending` unless the seller is a verified dealer. Owners can only mark their ads sold or deleted; editing a live ad sends it back to review. Admin status changes, bans and dealer verification are written to `admin_log` automatically. Changing photos counts as an edit (`listing_photos_touch` trigger).
 - **Chassis numbers** are normalised (upper-case, no spaces/dashes), must be unique among active ads, and are refused if listed in `flagged_chassis`. The public only sees the last 4 characters.
 - **Public reads** go through the `listings_public` view (live and sold ads of non-banned sellers). The `listings` table itself is visible only to its owner and admins.
