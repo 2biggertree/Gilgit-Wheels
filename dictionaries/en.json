@@ -52,7 +52,8 @@
     "terms": "Terms",
     "and": "and",
     "privacy": "Privacy Policy",
-    "agreeSuffix": ""
+    "agreeSuffix": "",
+    "forgot": "Forgot password?"
   },
   "nav2": {
     "myAds": "My ads"
@@ -310,5 +311,26 @@
         "p": "You can delete your ads at any time from My ads. To delete your account or data, contact us."
       }
     ]
+  },
+  "reset": {
+    "forgotTitle": "Reset your password",
+    "forgotHint": "Enter your account email. We will send you a link to set a new password.",
+    "send": "Send link",
+    "working": "Please wait…",
+    "sent": "If that email has an account, a link is on its way. Check your spam folder too.",
+    "newTitle": "Set a new password",
+    "newLabel": "New password",
+    "newHint": "At least 6 characters.",
+    "save": "Save password",
+    "back": "Back to log in",
+    "again": "Ask for a new link",
+    "errors": {
+      "invalidEmail": "Enter a valid email address.",
+      "weakPassword": "Password must be at least 6 characters.",
+      "samePassword": "Choose a password different from your old one.",
+      "badLink": "This link is wrong or has expired.",
+      "rateLimited": "Too many tries. Please wait a few minutes.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }
