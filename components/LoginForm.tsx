@@ -94,6 +94,11 @@ export function LoginForm({ locale, t, configured }: { locale: Locale; t: T; con
           />
           {signup && <span className="block text-sm text-stone-500">{t.passwordHint}</span>}
         </label>
+        {!signup && (
+          <a href={`/${locale}/forgot-password`} className="block text-end text-sm text-brand underline">
+            {t.forgot}
+          </a>
+        )}
         <button
           type="submit"
           disabled={busy || !configured}
