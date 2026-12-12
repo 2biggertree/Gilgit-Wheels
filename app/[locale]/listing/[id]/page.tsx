@@ -8,6 +8,7 @@ import { BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, label } f
 import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
+import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -75,28 +76,18 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <article className="space-y-5 pb-20">
-      {/* Gallery: native horizontal scroll-snap, no JavaScript. */}
       {photos.length > 0 && (
-        <div className="-mx-4 flex snap-x snap-mandatory overflow-x-auto sm:mx-0 sm:rounded-lg" dir="ltr">
-          {photos.map((p, i) => (
-            <figure key={p.position} className="relative w-full shrink-0 snap-center">
-              {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized on upload, served from CDN */}
-              <img
-                src={photoUrl(p.path)}
-                alt={fill(tl.photoOf, { n: String(i + 1), total: String(photos.length) })}
-                width={p.width ?? undefined}
-                height={p.height ?? undefined}
-                loading={i === 0 ? "eager" : "lazy"}
-                fetchPriority={i === 0 ? "high" : "auto"}
-                decoding="async"
-                className="aspect-[4/3] w-full bg-stone-200 object-cover"
-              />
-              <figcaption className="absolute bottom-2 end-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
-                {i + 1}/{photos.length}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <Gallery
+          prevLabel={t.search.prev}
+          nextLabel={t.search.next}
+          photos={photos.map((p, i) => ({
+            key: p.position,
+            src: photoUrl(p.path),
+            width: p.width,
+            height: p.height,
+            alt: fill(tl.photoOf, { n: String(i + 1), total: String(photos.length) }),
+          }))}
+        />
       )}
 
       <header className="space-y-2">
