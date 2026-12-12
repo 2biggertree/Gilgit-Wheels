@@ -38,36 +38,37 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
     <html lang={locale} dir={dirOf(locale)} className="h-full">
       <body className="min-h-full flex flex-col bg-stone-50 text-stone-900 antialiased">
         <header className="sticky top-0 z-10 bg-brand text-white shadow-sm">
-          <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-            <Link href={`/${locale}`} className="text-lg font-bold tracking-tight">
+          {/* Phones: brand, language and account on top, Search and Post an ad on a second row. */}
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3 text-sm">
+            <Link href={`/${locale}`} className="me-auto whitespace-nowrap text-lg font-bold tracking-tight">
               {t.brand}
             </Link>
-            <div className="ms-auto flex items-center gap-2 text-sm">
-              <Link href={`/${locale}/search`} className="rounded-md border border-white/40 px-2.5 py-1">
+            <nav className="order-last grid w-full grid-cols-2 gap-2 text-center sm:order-none sm:flex sm:w-auto">
+              <Link href={`/${locale}/search`} className="whitespace-nowrap rounded-md border border-white/40 px-2.5 py-1.5 sm:py-1">
                 {t.nav.search}
               </Link>
-              <Link href={`/${locale}/post`} className="rounded-md bg-amber-400 px-3 py-1 font-semibold text-stone-900">
+              <Link href={`/${locale}/post`} className="whitespace-nowrap rounded-md bg-amber-400 px-3 py-1.5 font-semibold text-stone-900 sm:py-1">
                 {t.nav.postAd}
               </Link>
-              {/* Pathname is request data on dynamic routes; fallback links to the other language's home. */}
-              <Suspense
-                fallback={
-                  <a href={`/${locale === "en" ? "ur" : "en"}`} className="rounded-md border border-white/40 px-2.5 py-1">
-                    {t.nav.language}
-                  </a>
-                }
-              >
-                <LangSwitch locale={locale} label={t.nav.language} />
-              </Suspense>
-              <Suspense fallback={<span className="inline-block w-16" />}>
-                <AccountSlot
-                  locale={locale}
-                  loginLabel={t.nav.login}
-                  logoutLabel={t.nav.logout}
-                  myAdsLabel={t.nav2.myAds}
-                />
-              </Suspense>
-            </div>
+            </nav>
+            {/* Pathname is request data on dynamic routes; fallback links to the other language's home. */}
+            <Suspense
+              fallback={
+                <a href={`/${locale === "en" ? "ur" : "en"}`} className="whitespace-nowrap rounded-md border border-white/40 px-2.5 py-1">
+                  {t.nav.language}
+                </a>
+              }
+            >
+              <LangSwitch locale={locale} label={t.nav.language} />
+            </Suspense>
+            <Suspense fallback={<span className="inline-block w-16" />}>
+              <AccountSlot
+                locale={locale}
+                loginLabel={t.nav.login}
+                logoutLabel={t.nav.logout}
+                myAdsLabel={t.nav2.myAds}
+              />
+            </Suspense>
           </div>
         </header>
 

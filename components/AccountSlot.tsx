@@ -27,7 +27,7 @@ export async function AccountSlot({
   }
 
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-2 whitespace-nowrap">
       {isAdmin && (
         <Link href={`/${locale}/admin`} className="rounded-md border border-white/40 px-2.5 py-1">
           Admin

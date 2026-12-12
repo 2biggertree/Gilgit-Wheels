@@ -4,8 +4,7 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { createSupabaseServer } from "@/lib/supabase/server";
-
-export const REPORT_REASONS = ["fake", "stolen", "wrong_status", "wrong_price", "sold", "scam", "other"] as const;
+import { REPORT_REASONS } from "@/lib/report-reasons";
 
 const input = z.object({
   listingId: z.string().uuid(),

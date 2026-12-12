@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { reportListing, REPORT_REASONS } from "@/lib/actions/reports";
+import { reportListing } from "@/lib/actions/reports";
+import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 /** "Report this ad": a collapsible form open to everyone, signed in or not. */
@@ -17,7 +18,7 @@ export function ReportForm({ listingId, t }: { listingId: string; t: Dictionary[
     setError(null);
     const res = await reportListing({
       listingId,
-      reason: String(form.get("reason")) as (typeof REPORT_REASONS)[number],
+      reason: String(form.get("reason")) as ReportReason,
       details: String(form.get("details") ?? ""),
     });
     setBusy(false);
