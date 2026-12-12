@@ -9,9 +9,11 @@ import { supabaseEnv } from "./env";
  * Server Components must sit behind a <Suspense> boundary.
  */
 export async function createSupabaseServer() {
+  // Read cookies first: it marks the caller as per-request, so pages are never
+  // prerendered at build time, even when the Supabase settings are missing.
+  const cookieStore = await cookies();
   const env = supabaseEnv();
   if (!env) return null;
-  const cookieStore = await cookies();
   return createServerClient(env.url, env.key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
