@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getLocale } from "../dictionaries";
-import { createSupabaseServer } from "@/lib/supabase/server";
+import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 
@@ -26,10 +26,12 @@ export default function AdminLayout({ children }: LayoutProps<"/[locale]/admin">
 }
 
 async function Gate({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+  // Not signed in: go to login and come back here afterwards.
+  if (!(await getSessionUser())) redirect(`/${locale}/login?next=/${locale}/admin`);
   const supabase = await createSupabaseServer();
   const { data } = (await supabase?.rpc("is_admin")) ?? { data: false };
   if (data !== true) notFound();
-  const locale = await getLocale();
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Admin</h1>
