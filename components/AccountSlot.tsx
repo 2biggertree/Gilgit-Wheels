@@ -8,12 +8,12 @@ export async function AccountSlot({
   locale,
   loginLabel,
   logoutLabel,
-  myAdsLabel,
+  accountLabel,
 }: {
   locale: Locale;
   loginLabel: string;
   logoutLabel: string;
-  myAdsLabel: string;
+  accountLabel: string;
 }) {
   const user = await getSessionUser();
   const isAdmin = user ? ((await (await createSupabaseServer())?.rpc("is_admin"))?.data ?? false) === true : false;
@@ -33,8 +33,8 @@ export async function AccountSlot({
           Admin
         </Link>
       )}
-      <Link href={`/${locale}/my-ads`} className="rounded-md bg-white px-3 py-1 font-medium text-brand-dark">
-        {myAdsLabel}
+      <Link href={`/${locale}/account`} className="rounded-md bg-white px-3 py-1 font-medium text-brand-dark">
+        {accountLabel}
       </Link>
       <LogoutButton label={logoutLabel} />
     </span>

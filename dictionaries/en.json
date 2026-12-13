@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "GilgitWheels: cars for sale in Gilgit-Baltistan and the north",
-    "description": "Buy and sell cars, jeeps and pickups in Gilgit, Skardu, Hunza, Swat and beyond. Every ad shows its paperwork status."
+    "title": "GilgitWheels: cars and motorbikes for sale in Gilgit-Baltistan and the north",
+    "description": "Buy and sell cars, jeeps, pickups and motorbikes in Gilgit, Skardu, Hunza, Swat and beyond. Every ad shows its paperwork status."
   },
   "brand": "GilgitWheels",
   "nav": {
@@ -13,7 +13,7 @@
     "search": "Search"
   },
   "home": {
-    "headline": "Cars, jeeps and pickups for sale in the north",
+    "headline": "Cars, jeeps and motorbikes for sale in the north",
     "subline": "Gilgit, Skardu, Hunza, Swat and more. Every ad shows its paperwork status.",
     "searchPlaceholder": "Search make or model, e.g. Prado",
     "searchButton": "Search",
@@ -96,7 +96,7 @@
     "select": "Select…",
     "optional": "optional",
     "photos": {
-      "hint": "Add up to {max} photos. The first photo must show the whole car.",
+      "hint": "Add up to {max} photos. The first photo must show the whole vehicle.",
       "add": "Add photos",
       "processing": "Preparing photos…",
       "uploading": "Uploading photo {n} of {total}…",
@@ -144,7 +144,12 @@
     "successLive": "Your ad is live.",
     "viewAd": "View ad",
     "goMyAds": "Go to my ads",
-    "loginFirst": "Log in or create an account to post an ad."
+    "loginFirst": "Log in or create an account to post an ad.",
+    "vehicleType": "Vehicle type",
+    "kinds": {
+      "car": "Cars",
+      "bike": "Motorbikes"
+    }
   },
   "errors": {
     "NOT_SIGNED_IN": "Please log in again.",
@@ -203,12 +208,12 @@
     "editRequeues": "Saving changes sends a live ad back for a quick review."
   },
   "footer": {
-    "tagline": "The car marketplace for the north.",
+    "tagline": "The car and bike marketplace for the north.",
     "terms": "Terms",
     "privacy": "Privacy"
   },
   "search": {
-    "title": "Find a car",
+    "title": "Find a vehicle",
     "filters": "Filters",
     "apply": "Show results",
     "reset": "Clear all",
@@ -236,20 +241,21 @@
       "year_desc": "Newest model",
       "mileage_asc": "Lowest mileage"
     },
-    "results": "{n} cars found",
-    "one": "1 car found",
-    "none": "No cars match these filters. Try removing some.",
+    "results": "{n} ads found",
+    "one": "1 ad found",
+    "none": "No ads match these filters. Try removing some.",
     "prev": "Previous",
     "next": "Next",
     "page": "Page {p} of {n}",
     "ncpWarn": "May not be legal to drive in {district}. Check the rules first.",
     "ncpBanner": "Some of these ads are NCP and may not be legal to drive in {district}. Check before you buy.",
-    "searchTitle": "Search cars"
+    "searchTitle": "Search cars and bikes",
+    "all": "All"
   },
   "dealer": {
     "title": "Dealer",
     "verified": "Verified dealer",
-    "adsBy": "Cars from {name}",
+    "adsBy": "Vehicles from {name}",
     "none": "This dealer has no live ads right now.",
     "call": "Call",
     "whatsapp": "WhatsApp",
@@ -354,5 +360,18 @@
       "rateLimited": "Too many tries. Please wait a few minutes.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "account": {
+    "title": "My account",
+    "hello": "Hello, {name}",
+    "welcome": "Your account is ready. You can post an ad or browse vehicles.",
+    "browse": "Browse ads",
+    "manage": "Manage ads",
+    "details": "My details",
+    "email": "Email",
+    "whatsapp": "WhatsApp",
+    "town": "Town",
+    "notSet": "Not added",
+    "loginFirst": "Log in to see your account."
   }
 }

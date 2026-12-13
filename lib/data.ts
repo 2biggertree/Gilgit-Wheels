@@ -25,7 +25,7 @@ export async function getReferenceData(): Promise<ReferenceData> {
     db.from("districts").select("id, slug, name_en, name_ur, region").order("region").order("name_en"),
     db.from("towns").select("id, district_id, slug, name_en, name_ur").order("name_en"),
     db.from("makes").select("id, slug, name").order("name"),
-    db.from("models").select("id, make_id, slug, name, is_ncp_common").order("name"),
+    db.from("models").select("id, make_id, slug, name, is_ncp_common, kind").order("name"),
     db.from("paperwork_statuses").select("*").order("sort"),
   ]);
   const failed = [districts, towns, makes, models, paperwork].find((r) => r.error);
@@ -107,6 +107,8 @@ export async function searchListings(f: SearchFilters): Promise<{ items: Listing
   let q = db.from("listings_public").select(CARD_FIELDS, { count: "exact" }).eq("status", "live");
   const term = f.q ? safeTerm(f.q) : "";
   if (term) q = q.or(`make_name.ilike.%${term}%,model_name.ilike.%${term}%,variant.ilike.%${term}%`);
+  if (f.type === "bike") q = q.eq("body_type", "bike");
+  if (f.type === "car") q = q.neq("body_type", "bike");
   if (f.make) q = q.eq("make_slug", f.make);
   if (f.model) q = q.eq("model_slug", f.model);
   if (f.yearMin) q = q.gte("year", f.yearMin);

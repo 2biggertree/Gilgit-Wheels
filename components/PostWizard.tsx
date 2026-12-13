@@ -13,7 +13,7 @@ import {
 import { formatPrice, formatRupees, lacToPkr } from "@/lib/format";
 import { normalizePkMobile } from "@/lib/phone";
 import type { ListingErrorCode, ListingFields, PhotoRef } from "@/lib/validation";
-import type { ReferenceData } from "@/lib/types";
+import type { ReferenceData, VehicleKind } from "@/lib/types";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 type FormState = Record<keyof Omit<ListingFields, "negotiable">, string> & { negotiable: boolean };
@@ -149,10 +149,27 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     });
   };
 
+  const [kind, setKind] = useState<VehicleKind>(edit?.initial.body_type === "bike" ? "bike" : "car");
+  const isBike = kind === "bike";
   const models = useMemo(
-    () => reference.models.filter((m) => String(m.make_id) === form.make_id),
-    [reference.models, form.make_id],
+    () => reference.models.filter((m) => m.kind === kind && String(m.make_id) === form.make_id),
+    [reference.models, form.make_id, kind],
   );
+  const makes = useMemo(
+    () => reference.makes.filter((mk) => reference.models.some((m) => m.make_id === mk.id && m.kind === kind)),
+    [reference.makes, reference.models, kind],
+  );
+
+  /** Bikes have no body type or 4WD, so those are filled in for the seller. */
+  function chooseKind(next: VehicleKind) {
+    if (next === kind) return;
+    setKind(next);
+    setMissing(new Set());
+    setForm((f) => ({
+      ...f, make_id: "", model_id: "", fuel: "", transmission: "",
+      body_type: next === "bike" ? "bike" : "", drive: next === "bike" ? "2wd" : "",
+    }));
+  }
   const status = reference.paperwork.find((p) => p.code === form.paperwork_status);
   const allowedTowns = useMemo(() => {
     const allowed = status?.allowed_district_ids;
@@ -422,16 +439,31 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
 
       {step === "vehicle" && (
         <section className="grid gap-4 sm:grid-cols-2">
-          {selectField({ k: "make_id", text: t.fields.make, options: reference.makes.map((m) => ({ value: String(m.id), label: m.name })) })}
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2" role="group" aria-label={t.vehicleType}>
+            {(["car", "bike"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => chooseKind(k)}
+                className={`rounded-lg border px-3 py-3 font-semibold ${
+                  kind === k ? "border-brand bg-brand text-white" : "border-stone-300 bg-white"
+                }`}
+              >
+                {t.kinds[k]}
+              </button>
+            ))}
+          </div>
+          {selectField({ k: "make_id", text: t.fields.make, options: makes.map((m) => ({ value: String(m.id), label: m.name })) })}
           {selectField({ k: "model_id", text: t.fields.model, options: models.map((m) => ({ value: String(m.id), label: m.name })) })}
-          {textField({ k: "variant", text: t.fields.variant, hint: t.fields.variantHint, optional: true, dir: "ltr" })}
+          {textField({ k: "variant", text: t.fields.variant, hint: isBike ? undefined : t.fields.variantHint, optional: true, dir: "ltr" })}
           {selectField({ k: "year", text: t.fields.year, options: years.map((y) => ({ value: y, label: y })) })}
           {textField({ k: "mileage_km", text: t.fields.mileage, optional: true, inputMode: "numeric", dir: "ltr" })}
           {textField({ k: "engine_cc", text: t.fields.engine, optional: true, inputMode: "numeric", dir: "ltr" })}
-          {selectField({ k: "fuel", text: t.fields.fuel, options: opts(FUELS) })}
+          {selectField({ k: "fuel", text: t.fields.fuel, options: opts(FUELS).filter((o) => !isBike || o.value === "petrol" || o.value === "electric") })}
           {selectField({ k: "transmission", text: t.fields.transmission, options: opts(TRANSMISSIONS) })}
-          {selectField({ k: "body_type", text: t.fields.body, options: opts(BODY_TYPES) })}
-          {selectField({ k: "drive", text: t.fields.drive, options: opts(DRIVES) })}
+          {!isBike && selectField({ k: "body_type", text: t.fields.body, options: opts(BODY_TYPES).filter((o) => o.value !== "bike") })}
+          {!isBike && selectField({ k: "drive", text: t.fields.drive, options: opts(DRIVES) })}
           {textField({ k: "colour", text: t.fields.colour, optional: true })}
         </section>
       )}

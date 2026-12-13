@@ -62,3 +62,15 @@ describe("ncpBlocked", () => {
     expect(ncpBlocked({ is_ncp: true, allowed_district_ids: null }, 5)).toBe(false);
   });
 });
+
+describe("vehicle type filter", () => {
+  it("keeps a valid type and drops anything else", () => {
+    expect(parseFilters({ type: "bike" }).type).toBe("bike");
+    expect(parseFilters({ type: "boat" }).type).toBeUndefined();
+  });
+  it("survives a round trip and is not counted as a filter", () => {
+    const f = parseFilters({ type: "bike" });
+    expect(filtersToQuery(f)).toBe("?type=bike");
+    expect(activeFilterCount(f)).toBe(0);
+  });
+});

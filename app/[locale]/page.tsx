@@ -29,6 +29,13 @@ export default async function HomePage() {
             {t.home.searchButton}
           </button>
         </form>
+        <div className="grid grid-cols-2 gap-2 pt-1 text-center font-semibold">
+          {(["car", "bike"] as const).map((k) => (
+            <Link key={k} href={`/${locale}/search?type=${k}`} className="rounded-lg border border-stone-300 bg-white px-3 py-2">
+              {t.post.kinds[k]}
+            </Link>
+          ))}
+        </div>
       </section>
 
       {latest.length > 0 ? (
