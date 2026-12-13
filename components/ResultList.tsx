@@ -38,6 +38,7 @@ export function ResultList({
             soldLabel={t.listing.sold}
             warning={warningFor?.(l)}
             verifiedLabel={t.dealer.verified}
+            dealerLabel={t.listing.dealer}
           />
         ))}
       </div>

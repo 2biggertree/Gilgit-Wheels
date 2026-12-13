@@ -250,7 +250,8 @@
     "ncpWarn": "May not be legal to drive in {district}. Check the rules first.",
     "ncpBanner": "Some of these ads are NCP and may not be legal to drive in {district}. Check before you buy.",
     "searchTitle": "Search cars and bikes",
-    "all": "All"
+    "all": "All",
+    "seller": "Seller"
   },
   "dealer": {
     "title": "Dealer",
@@ -372,6 +373,32 @@
     "whatsapp": "WhatsApp",
     "town": "Town",
     "notSet": "Not added",
-    "loginFirst": "Log in to see your account."
+    "loginFirst": "Log in to see your account.",
+    "type": "Account type",
+    "awaiting": "Waiting for verification",
+    "dealerPage": "View my dealer page",
+    "becomeDealer": "Are you a dealer? Set up a dealer profile"
+  },
+  "welcome": {
+    "title": "How will you use GilgitWheels?",
+    "privateTitle": "Private seller or buyer",
+    "privateBody": "I want to buy, or sell my own vehicle.",
+    "dealerTitle": "Dealer or showroom",
+    "dealerBody": "I sell vehicles as a business.",
+    "businessName": "Business name",
+    "town": "Town",
+    "townSelect": "Select your town",
+    "whatsapp": "Business WhatsApp number",
+    "address": "Address (optional)",
+    "verifyNote": "Our team will check your business. Until you are verified, your ads are reviewed before they go live.",
+    "submit": "Create dealer profile",
+    "working": "Please wait…",
+    "back": "Back",
+    "errors": {
+      "name": "Enter your business name.",
+      "town": "Choose your town.",
+      "whatsapp": "Enter a valid Pakistani mobile number.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

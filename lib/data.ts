@@ -121,6 +121,7 @@ export async function searchListings(f: SearchFilters): Promise<{ items: Listing
   if (f.fuel) q = q.eq("fuel", f.fuel);
   if (f.transmission) q = q.eq("transmission", f.transmission);
   if (f.paperwork) q = q.eq("paperwork_status", f.paperwork);
+  if (f.seller) q = q.eq("seller_type", f.seller);
   if (f.dealer) q = q.eq("dealer_slug", f.dealer);
 
   const [column, ascending] = SORT_COLUMNS[f.sort];

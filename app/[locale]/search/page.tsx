@@ -174,6 +174,10 @@ function FilterForm({ f, ref_, locale, t }: { f: SearchFilters; ref_: ReferenceD
         <Select any={s.any} name="paperwork" text={s.paperwork} value={f.paperwork}>
           {ref_.paperwork.map((p) => <option key={p.code} value={p.code}>{locale === "ur" ? p.label_ur : p.label_en}</option>)}
         </Select>
+        <Select any={s.any} name="seller" text={s.seller} value={f.seller}>
+          <option value="dealer">{t.listing.dealer}</option>
+          <option value="private">{t.listing.private}</option>
+        </Select>
       </div>
 
       <div>
