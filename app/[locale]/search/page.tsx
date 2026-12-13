@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "../dictionaries";
 import { getReferenceData, searchListings } from "@/lib/data";
@@ -41,6 +42,19 @@ async function SearchView({ searchParams }: { searchParams: Promise<Record<strin
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.search.title}</h1>
+
+      <nav className="grid grid-cols-3 gap-2 text-center text-sm font-semibold" aria-label={t.post.vehicleType}>
+        {([undefined, "car", "bike"] as const).map((k) => (
+          <Link
+            key={k ?? "all"}
+            href={`/${locale}/search${filtersToQuery(filters, { type: k, make: undefined, model: undefined, body: undefined, page: 1 })}`}
+            aria-current={filters.type === k ? "page" : undefined}
+            className={`rounded-lg border px-3 py-2 ${filters.type === k ? "border-brand bg-brand text-white" : "border-stone-300 bg-white"}`}
+          >
+            {k ? t.post.kinds[k] : t.search.all}
+          </Link>
+        ))}
+      </nav>
 
       <details className="rounded-lg border border-stone-200 bg-white" open={count > 0 || undefined}>
         <summary className="cursor-pointer select-none px-4 py-3 font-semibold">
@@ -92,10 +106,14 @@ function Select({ name, text, value, any, children }: { name: string; text: stri
 /** A plain GET form: works without JavaScript and the result is a shareable link. */
 function FilterForm({ f, ref_, locale, t }: { f: SearchFilters; ref_: ReferenceData; locale: Locale; t: Dictionary }) {
   const s = t.search;
+  // Only offer the models (and their makes) of the kind of vehicle being browsed.
+  const models = ref_.models.filter((m) => !f.type || m.kind === f.type);
+  const makes = ref_.makes.filter((mk) => models.some((m) => m.make_id === mk.id));
   const years = Array.from({ length: new Date().getFullYear() + 1 - 1989 }, (_, i) => new Date().getFullYear() + 1 - i);
 
   return (
     <form action={`/${locale}/search`} method="get" className="space-y-3 border-t border-stone-200 p-4">
+      {f.type && <input type="hidden" name="type" value={f.type} />}
       <label className="block space-y-1">
         <span className="text-sm font-medium">{s.q}</span>
         <input type="search" name="q" defaultValue={f.q} maxLength={60} className={field} dir="auto" />
@@ -103,12 +121,12 @@ function FilterForm({ f, ref_, locale, t }: { f: SearchFilters; ref_: ReferenceD
 
       <div className="grid grid-cols-2 gap-3">
         <Select any={s.any} name="make" text={s.make} value={f.make}>
-          {ref_.makes.map((m) => <option key={m.id} value={m.slug}>{m.name}</option>)}
+          {makes.map((m) => <option key={m.id} value={m.slug}>{m.name}</option>)}
         </Select>
         <Select any={s.any} name="model" text={s.model} value={f.model}>
-          {ref_.makes.map((mk) => (
+          {makes.map((mk) => (
             <optgroup key={mk.id} label={mk.name}>
-              {ref_.models.filter((m) => m.make_id === mk.id).map((m) => (
+              {models.filter((m) => m.make_id === mk.id).map((m) => (
                 <option key={m.id} value={m.slug}>{m.name}</option>
               ))}
             </optgroup>
@@ -140,9 +158,13 @@ function FilterForm({ f, ref_, locale, t }: { f: SearchFilters; ref_: ReferenceD
             </optgroup>
           ))}
         </Select>
-        <Select any={s.any} name="body" text={s.body} value={f.body}>
-          {keysOf(BODY_TYPES).map((k) => <option key={k} value={k}>{label(BODY_TYPES, k, locale)}</option>)}
-        </Select>
+        {f.type !== "bike" && (
+          <Select any={s.any} name="body" text={s.body} value={f.body}>
+            {keysOf(BODY_TYPES).filter((k) => !(f.type === "car" && k === "bike")).map((k) => (
+              <option key={k} value={k}>{label(BODY_TYPES, k, locale)}</option>
+            ))}
+          </Select>
+        )}
         <Select any={s.any} name="fuel" text={s.fuel} value={f.fuel}>
           {keysOf(FUELS).map((k) => <option key={k} value={k}>{label(FUELS, k, locale)}</option>)}
         </Select>

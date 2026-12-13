@@ -194,5 +194,17 @@ await expectOk('sign-up details are saved', null, `select full_name, whatsapp, t
 await expectOk('invalid sign-up details are dropped, account still made', null, `select full_name, whatsapp, town_id from public.profiles where id='00000000-0000-0000-0000-00000000000f'`,
   r => r[0].full_name === null && r[0].whatsapp === null && r[0].town_id === null);
 
+// Motorbikes
+const honda = await ids('makes', 'honda');
+const cg125 = (await db.query(`select id from public.models where slug='cg-125'`)).rows[0].id;
+const bikeAd = (model, body) => ins(D, 'custom_paid', gilgit, null, model)
+  .replace(`${toyota}, `, `${honda}, `).replace("'suv', '4wd'", `'${body}', '2wd'`);
+await expectOk('bike can be posted', D, bikeAd(cg125, 'bike'));
+await expectOk('bike shows publicly as a bike once live', null,
+  `with a as (update public.listings set status='live' where model_id=${cg125} returning id) select id from a`, r => r.length === 1);
+await expectOk('bike is in the public view', 'anon', `select body_type from public.listings_public where model_slug='cg-125'`, r => r[0]?.body_type === 'bike');
+await expectErr('bike model cannot be posted as a car', D, bikeAd(cg125, 'sedan'), 'MODEL_MAKE_MISMATCH');
+await expectErr('car model cannot be posted as a bike', D, bikeAd(civic, 'bike'), 'MODEL_MAKE_MISMATCH');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

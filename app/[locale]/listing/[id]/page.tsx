@@ -64,7 +64,7 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
     [t.post.fields.fuel, label(FUELS, l.fuel, locale)],
     [t.post.fields.transmission, label(TRANSMISSIONS, l.transmission, locale)],
     [t.post.fields.body, label(BODY_TYPES, l.body_type, locale)],
-    [t.post.fields.drive, label(DRIVES, l.drive, locale)],
+    ...(l.body_type === "bike" ? [] : [[t.post.fields.drive, label(DRIVES, l.drive, locale)] as [string, React.ReactNode]]),
     ...(l.colour ? [[t.post.fields.colour, l.colour] as [string, React.ReactNode]] : []),
     [tl.registration, label(REGISTRATION_AREAS, l.registration_area, locale)],
     ...(l.chassis_masked ? [[tl.chassis, <span key="c" className="ltr-nums font-mono">{l.chassis_masked}</span>] as [string, React.ReactNode]] : []),

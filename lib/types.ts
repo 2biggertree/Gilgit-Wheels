@@ -5,14 +5,15 @@ export type ListingStatus = "pending" | "live" | "hidden" | "sold" | "deleted";
 export type Fuel = "petrol" | "diesel" | "hybrid" | "electric" | "cng" | "lpg";
 export type Transmission = "manual" | "automatic";
 export type BodyType =
-  | "sedan" | "hatchback" | "suv" | "jeep" | "pickup" | "van" | "crossover" | "coupe" | "truck" | "other";
+  | "sedan" | "hatchback" | "suv" | "jeep" | "pickup" | "van" | "crossover" | "coupe" | "truck" | "other" | "bike";
 export type Drive = "2wd" | "4wd";
 export type RegistrationArea = "gb" | "kp" | "punjab" | "sindh" | "balochistan" | "islamabad" | "ajk" | "none";
 
 export type District = { id: number; slug: string; name_en: string; name_ur: string; region: "GB" | "KP" };
 export type Town = { id: number; district_id: number; slug: string; name_en: string; name_ur: string };
 export type Make = { id: number; slug: string; name: string };
-export type Model = { id: number; make_id: number; slug: string; name: string; is_ncp_common: boolean };
+export type Model = { id: number; make_id: number; slug: string; name: string; is_ncp_common: boolean; kind: VehicleKind };
+export type VehicleKind = "car" | "bike";
 export type PaperworkStatus = {
   code: string;
   label_en: string;

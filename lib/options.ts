@@ -28,6 +28,7 @@ export const BODY_TYPES: Labels<BodyType> = {
   coupe: { en: "Coupe", ur: "کوپے" },
   truck: { en: "Truck", ur: "ٹرک" },
   other: { en: "Other", ur: "دیگر" },
+  bike: { en: "Motorbike", ur: "موٹر سائیکل" },
 };
 
 export const DRIVES: Labels<Drive> = {

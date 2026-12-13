@@ -143,3 +143,23 @@ values
    'کوئی کاغذات نہیں۔ گاڑی چلانے پر پابندی یا ضبطی ہو سکتی ہے؛ مقامی قوانین معلوم کریں (قانونی جائزہ زیر التوا)۔',
    (select array_agg(id) from public.districts), 5)
 on conflict (code) do nothing;
+
+-- Motorbikes
+insert into public.makes (slug, name) values
+  ('yamaha', 'Yamaha'), ('united', 'United'), ('road-prince', 'Road Prince'), ('unique', 'Unique')
+on conflict (slug) do nothing;
+
+insert into public.models (make_id, slug, name, is_ncp_common, kind)
+select m.id, x.slug, x.name, false, 'bike'
+from (values
+  ('honda', 'cd-70', 'CD 70'), ('honda', 'cg-125', 'CG 125'), ('honda', 'pridor', 'Pridor'),
+  ('honda', 'cb-125f', 'CB 125F'), ('honda', 'cb-150f', 'CB 150F'),
+  ('yamaha', 'yb125z', 'YB125Z'), ('yamaha', 'ybr-125', 'YBR 125'), ('yamaha', 'ybr-125g', 'YBR 125G'),
+  ('suzuki', 'gd-110s', 'GD 110S'), ('suzuki', 'gs-150', 'GS 150'), ('suzuki', 'gr-150', 'GR 150'),
+  ('united', 'us-70', 'US 70'), ('united', 'us-125', 'US 125'),
+  ('road-prince', 'rp-70', 'RP 70'), ('road-prince', 'rp-125', 'RP 125'),
+  ('unique', 'ud-70', 'UD 70'),
+  ('other', 'other-bike', 'Other bike')
+) as x (make, slug, name)
+join public.makes m on m.slug = x.make
+on conflict (make_id, slug) do nothing;

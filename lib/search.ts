@@ -7,6 +7,7 @@ export type Sort = (typeof SORTS)[number];
 /** Everything a search can narrow by. Lives in the URL so a filtered list can be shared as a link. */
 export type SearchFilters = {
   q?: string;
+  type?: "car" | "bike";
   make?: string; // slug
   model?: string; // slug
   yearMin?: number;
@@ -53,6 +54,7 @@ export function parseFilters(raw: Raw): SearchFilters {
   const q = first(raw.q)?.replace(/\s+/g, " ").trim().slice(0, 60);
   const f: SearchFilters = {
     q: q || undefined,
+    type: oneOf(raw.type, ["car", "bike"] as const),
     make: slug(raw.make),
     model: slug(raw.model),
     yearMin: int(raw.yearMin, 1960, 2100),
@@ -76,13 +78,13 @@ export function parseFilters(raw: Raw): SearchFilters {
 }
 
 const KEYS = [
-  "q", "make", "model", "yearMin", "yearMax", "priceMin", "priceMax",
+  "type", "q", "make", "model", "yearMin", "yearMax", "priceMin", "priceMax",
   "district", "town", "body", "fuel", "transmission", "paperwork", "use",
 ] as const;
 
 /** Number of filters in use (sort and page do not count). Used for the "Filters (3)" label. */
 export function activeFilterCount(f: SearchFilters) {
-  return KEYS.filter((k) => f[k] !== undefined).length;
+  return KEYS.filter((k) => k !== "type" && f[k] !== undefined).length; // type has its own buttons
 }
 
 /** Canonical query string for a filter set; the inverse of parseFilters. */
