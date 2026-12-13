@@ -354,5 +354,18 @@
       "rateLimited": "Too many tries. Please wait a few minutes.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "account": {
+    "title": "My account",
+    "hello": "Hello, {name}",
+    "welcome": "Your account is ready. You can post an ad or browse cars.",
+    "browse": "Browse cars",
+    "manage": "Manage ads",
+    "details": "My details",
+    "email": "Email",
+    "whatsapp": "WhatsApp",
+    "town": "Town",
+    "notSet": "Not added",
+    "loginFirst": "Log in to see your account."
   }
 }

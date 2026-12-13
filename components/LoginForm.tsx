@@ -65,11 +65,12 @@ export function LoginForm({
   const signup = mode === "signup";
   const address = email.trim().toLowerCase();
 
-  function finish() {
-    // Return to the page that sent the user here (?next=/ur/post), same-site paths only.
+  /** Log-ins go back where they came from; a new account starts on its overview page. */
+  function finish(isNew = false) {
     const next = new URLSearchParams(window.location.search).get("next");
-    const safe = next && /^\/(en|ur)(\/[\w\-/]*)?$/.test(next) ? next : `/${locale}`;
-    router.replace(safe);
+    // ?next=/ur/post: same-site paths only.
+    const back = next && /^\/(en|ur)(\/[\w\-/]*)?$/.test(next) ? next : `/${locale}`;
+    router.replace(isNew ? `/${locale}/account?welcome=1` : back);
     router.refresh();
   }
 
@@ -110,7 +111,7 @@ export function LoginForm({
       options: { data: { full_name: name.trim(), whatsapp: phone, town_id: townId } },
     });
     if (err) return fail(t.errors[errorKey(err)]);
-    if (data.session) return finish(); // confirmation is switched off on the server
+    if (data.session) return finish(true); // confirmation is switched off on the server
     // For an address that already has an account, Supabase sends nothing and returns no identities.
     if (data.user && data.user.identities?.length === 0) return fail(t.errors.emailTaken);
     setBusy(false);
@@ -127,7 +128,7 @@ export function LoginForm({
     setNotice(null);
     const { error: err } = await supabase.auth.verifyOtp({ email: address, token: code, type: "email" });
     if (err) return fail(err.status === 429 ? t.errors.rateLimited : t.errors.badCode);
-    finish();
+    finish(true);
   }
 
   async function resend() {

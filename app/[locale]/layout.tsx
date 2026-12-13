@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
                 locale={locale}
                 loginLabel={t.nav.login}
                 logoutLabel={t.nav.logout}
-                myAdsLabel={t.nav2.myAds}
+                accountLabel={t.account.title}
               />
             </Suspense>
           </div>
