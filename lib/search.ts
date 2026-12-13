@@ -8,6 +8,7 @@ export type Sort = (typeof SORTS)[number];
 export type SearchFilters = {
   q?: string;
   type?: "car" | "bike";
+  seller?: "dealer" | "private";
   make?: string; // slug
   model?: string; // slug
   yearMin?: number;
@@ -55,6 +56,7 @@ export function parseFilters(raw: Raw): SearchFilters {
   const f: SearchFilters = {
     q: q || undefined,
     type: oneOf(raw.type, ["car", "bike"] as const),
+    seller: oneOf(raw.seller, ["dealer", "private"] as const),
     make: slug(raw.make),
     model: slug(raw.model),
     yearMin: int(raw.yearMin, 1960, 2100),
@@ -79,7 +81,7 @@ export function parseFilters(raw: Raw): SearchFilters {
 
 const KEYS = [
   "type", "q", "make", "model", "yearMin", "yearMax", "priceMin", "priceMax",
-  "district", "town", "body", "fuel", "transmission", "paperwork", "use",
+  "district", "town", "body", "fuel", "transmission", "paperwork", "seller", "use",
 ] as const;
 
 /** Number of filters in use (sort and page do not count). Used for the "Filters (3)" label. */

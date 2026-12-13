@@ -30,9 +30,10 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   if (!user) return <LoginPrompt locale={locale} next={`/${locale}/account`} text={a.loginFirst} button={t.nav.login} />;
 
   const [supabase, reference] = await Promise.all([createSupabaseServer(), getReferenceData()]);
-  const [{ data: profile }, { data: ads }] = await Promise.all([
+  const [{ data: profile }, { data: ads }, { data: dealer }] = await Promise.all([
     supabase!.from("profiles").select("full_name, email, whatsapp, town_id").eq("id", user.id).maybeSingle(),
     supabase!.from("listings").select("status").eq("owner_id", user.id),
+    supabase!.from("dealers").select("name, slug, verified").eq("owner_id", user.id).maybeSingle(),
   ]);
   const town = reference.towns.find((x) => x.id === profile?.town_id);
   const count = (s: string) => ads?.filter((x) => x.status === s).length ?? 0;
@@ -63,6 +64,22 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           {a.browse}
         </Link>
       </div>
+
+      <section className="space-y-1 rounded-lg border border-stone-200 bg-white p-4">
+        <h2 className="font-semibold">{a.type}</h2>
+        {dealer ? (
+          <>
+            <p className="font-medium" dir="auto">{dealer.name} · {t.listing.dealer}</p>
+            <p className="text-sm text-stone-600">{dealer.verified ? t.dealer.verified : a.awaiting}</p>
+            <Link href={`/${locale}/dealer/${dealer.slug}`} className="text-sm text-brand underline">{a.dealerPage}</Link>
+          </>
+        ) : (
+          <>
+            <p className="font-medium">{t.listing.private}</p>
+            <Link href={`/${locale}/welcome`} className="text-sm text-brand underline">{a.becomeDealer}</Link>
+          </>
+        )}
+      </section>
 
       <section className="space-y-3 rounded-lg border border-stone-200 bg-white p-4">
         <div className="flex items-baseline justify-between gap-3">

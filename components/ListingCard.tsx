@@ -11,6 +11,7 @@ export function ListingCard({
   soldLabel,
   warning,
   verifiedLabel,
+  dealerLabel,
 }: {
   listing: ListingCardData;
   locale: Locale;
@@ -20,6 +21,8 @@ export function ListingCard({
   warning?: string;
   /** Accessible label for the verified-dealer tick. */
   verifiedLabel?: string;
+  /** Marks ads posted by dealers. */
+  dealerLabel?: string;
 }) {
   return (
     <Link
@@ -59,6 +62,9 @@ export function ListingCard({
           {listing.mileage_km != null && <> · <span className="ltr-nums">{formatKm(listing.mileage_km)}</span></>}
         </p>
         <StatusBadge listing={listing} locale={locale} />
+        {listing.seller_type === "dealer" && dealerLabel && (
+          <span className="ms-1 inline-block rounded bg-stone-200 px-1.5 py-0.5 text-xs font-semibold text-stone-700">{dealerLabel}</span>
+        )}
         {warning && <p className="text-xs font-medium text-amber-800">⚠ {warning}</p>}
       </div>
     </Link>

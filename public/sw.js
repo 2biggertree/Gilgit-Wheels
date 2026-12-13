@@ -7,7 +7,7 @@ const PAGES = `gw-pages-${VERSION}`;
 const ASSETS = `gw-assets-${VERSION}`;
 const PHOTOS = `gw-photos-${VERSION}`;
 const KEEP = [PAGES, ASSETS, PHOTOS];
-const PRIVATE = /^\/(en|ur)\/(admin|account|login|post|my-ads)(\/|$)/;
+const PRIVATE = /^\/(en|ur)\/(admin|account|login|post|my-ads|welcome)(\/|$)/;
 const CACHEABLE_PAGE = /^\/(en|ur)(\/(listing|dealer|search|terms|privacy)(\/.*)?)?$/;
 
 self.addEventListener("install", (event) => {
