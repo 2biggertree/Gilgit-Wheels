@@ -32,6 +32,8 @@ type Props = {
   userId: string;
   /** WhatsApp number already saved on the seller's profile (new ads only). */
   initialWhatsapp?: string;
+  /** The seller's town from sign-up, pre-selected on new ads. */
+  initialTownId?: number;
   reference: ReferenceData;
   t: Dictionary["post"];
   errorsT: Dictionary["errors"];
@@ -102,12 +104,14 @@ async function runLimited<T>(items: T[], limit: number, fn: (item: T, i: number)
   );
 }
 
-export function PostWizard({ locale, userId, initialWhatsapp = "", reference, t, errorsT, edit }: Props) {
+export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId, reference, t, errorsT, edit }: Props) {
   const steps: Step[] = edit ? STEPS.filter((s) => s !== "photos") : [...STEPS];
   const [stepIndex, setStepIndex] = useState(0);
   const step = steps[stepIndex];
 
-  const [form, setForm] = useState<FormState>(edit ? fromInitial(edit.initial) : EMPTY);
+  const [form, setForm] = useState<FormState>(
+    edit ? fromInitial(edit.initial) : { ...EMPTY, town_id: initialTownId ? String(initialTownId) : "" },
+  );
   const [missing, setMissing] = useState<Set<FieldKey>>(new Set());
   const [whatsapp, setWhatsapp] = useState(initialWhatsapp);
   const [photos, setPhotos] = useState<Photo[]>([]);

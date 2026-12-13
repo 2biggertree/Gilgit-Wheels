@@ -46,14 +46,32 @@
       "notConfirmed": "This account needs email confirmation, which is not available yet. Please try again later.",
       "rateLimited": "Too many tries. Please wait a minute.",
       "generic": "Something went wrong. Please try again.",
-      "notConfigured": "Sign-in is not set up yet on this server."
+      "notConfigured": "Sign-in is not set up yet on this server.",
+      "nameRequired": "Enter your full name.",
+      "whatsappInvalid": "Enter a valid Pakistani mobile number.",
+      "townRequired": "Choose your town.",
+      "passwordMismatch": "The two passwords do not match.",
+      "badCode": "That code is wrong or has expired."
     },
     "agreePrefix": "By creating an account you accept our",
     "terms": "Terms",
     "and": "and",
     "privacy": "Privacy Policy",
     "agreeSuffix": "",
-    "forgot": "Forgot password?"
+    "forgot": "Forgot password?",
+    "nameLabel": "Full name",
+    "whatsappLabel": "WhatsApp number",
+    "whatsappHint": "Buyers will message you here. e.g. 0300 1234567",
+    "townLabel": "Town",
+    "townSelect": "Select your town",
+    "confirmLabel": "Confirm password",
+    "codeTitle": "Check your email",
+    "codeSentTo": "We sent a code to {email}. Check your spam folder too.",
+    "codeLabel": "Code from the email",
+    "verify": "Confirm",
+    "resend": "Send again",
+    "resent": "A new code is on its way.",
+    "changeDetails": "Go back"
   },
   "nav2": {
     "myAds": "My ads"
@@ -296,7 +314,7 @@
     "privacy": [
       {
         "h": "What we collect",
-        "p": "Your email address and password (stored securely, never in plain text), the WhatsApp number you give for your ads, and the ads and photos you post."
+        "p": "Your name, email address and password (stored securely, never in plain text), your town, the WhatsApp number you give for your ads, and the ads and photos you post."
       },
       {
         "h": "What is public",

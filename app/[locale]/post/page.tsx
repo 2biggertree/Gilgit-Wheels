@@ -28,13 +28,14 @@ async function PostGate() {
   const [user, locale, t] = await Promise.all([getSessionUser(), getLocale(), getDictionary()]);
   if (!user) return <LoginPrompt locale={locale} next={`/${locale}/post`} text={t.post.loginFirst} button={t.nav.login} />;
   const [reference, supabase] = await Promise.all([getReferenceData(), createSupabaseServer()]);
-  const { data: profile } = await supabase!.from("profiles").select("whatsapp").eq("id", user.id).maybeSingle();
+  const { data: profile } = await supabase!.from("profiles").select("whatsapp, town_id").eq("id", user.id).maybeSingle();
   const initialWhatsapp = profile?.whatsapp ? formatPkMobile(profile.whatsapp) : "";
   return (
     <PostWizard
       locale={locale}
       userId={user.id}
       initialWhatsapp={initialWhatsapp}
+      initialTownId={profile?.town_id ?? undefined}
       reference={reference}
       t={t.post}
       errorsT={t.errors}
