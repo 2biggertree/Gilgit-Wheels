@@ -9,7 +9,7 @@ const db = new PGlite();
 const stubs = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create schema storage;
-create table auth.users (id uuid primary key, phone text, email text);
+create table auth.users (id uuid primary key, phone text, email text, raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -184,6 +184,15 @@ await expectOk('open reports counted', C, `select count(*)::int n from public.re
 await expectOk('admin resolves report (logged)', C,
   `update public.reports set status='actioned' where ip_hash='h2' returning resolved_by`, r => r[0].resolved_by === C);
 await expectOk('resolution log exists', C, `select count(*)::int n from public.admin_log where action='report_actioned'`, r => r[0].n === 1);
+
+// Sign-up details
+await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000e', 'e@x.com', '{"full_name":"  Ali Khan ","whatsapp":"+923001234567","town_id":"1"}'),
+  ('00000000-0000-0000-0000-00000000000f', 'f@x.com', '{"full_name":"","whatsapp":"12345","town_id":"99999"}')`);
+await expectOk('sign-up details are saved', null, `select full_name, whatsapp, town_id from public.profiles where id='00000000-0000-0000-0000-00000000000e'`,
+  r => r[0].full_name === 'Ali Khan' && r[0].whatsapp === '+923001234567' && r[0].town_id === 1);
+await expectOk('invalid sign-up details are dropped, account still made', null, `select full_name, whatsapp, town_id from public.profiles where id='00000000-0000-0000-0000-00000000000f'`,
+  r => r[0].full_name === null && r[0].whatsapp === null && r[0].town_id === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
