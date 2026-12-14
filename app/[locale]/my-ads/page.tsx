@@ -6,6 +6,7 @@ import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { formatPrice, photoUrl } from "@/lib/format";
 import { LoginPrompt } from "@/components/LoginPrompt";
 import { MyAdActions } from "@/components/MyAdActions";
+import { MyAdRow } from "@/components/MyAdRow";
 import type { ListingStatus } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -83,28 +84,16 @@ async function MyAdsList() {
           const cover = [...ad.listing_photos].sort((a, b) => a.position - b.position)[0];
           const title = [ad.makes?.name, ad.models?.name, ad.variant, ad.year].filter(Boolean).join(" ");
           return (
-            <li key={ad.id} className="flex gap-3 rounded-lg border border-stone-200 bg-white p-2">
-              <div className="w-28 shrink-0 overflow-hidden rounded-md bg-stone-100">
-                {cover && (
-                  // eslint-disable-next-line @next/next/no-img-element -- pre-sized thumbnail
-                  <img src={photoUrl(cover.thumb_path)} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <h2 className="truncate font-semibold" dir="auto">{title}</h2>
-                <p className="font-bold text-brand-dark">{formatPrice(ad.price_pkr, locale)}</p>
-                <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[ad.status]}`}>
-                  {t.myAds.status[ad.status]}
-                </span>
-                <MyAdActions
-                  id={ad.id}
-                  locale={locale}
-                  status={ad.status}
-                  t={t.myAds}
-                  errorsT={t.errors}
-                />
-              </div>
-            </li>
+            <MyAdRow
+              key={ad.id}
+              thumb={cover ? photoUrl(cover.thumb_path) : undefined}
+              title={title}
+              price={formatPrice(ad.price_pkr, locale)}
+              status={t.myAds.status[ad.status]}
+              tone={STATUS_TONE[ad.status]}
+            >
+              <MyAdActions id={ad.id} locale={locale} status={ad.status} t={t.myAds} errorsT={t.errors} />
+            </MyAdRow>
           );
         })}
       </ul>

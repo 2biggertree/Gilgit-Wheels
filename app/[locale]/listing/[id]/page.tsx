@@ -78,8 +78,7 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
     <article className="space-y-5 pb-20">
       {photos.length > 0 && (
         <Gallery
-          prevLabel={t.search.prev}
-          nextLabel={t.search.next}
+          labels={{ prev: t.search.prev, next: t.search.next, enlarge: tl.enlarge, close: tl.close }}
           photos={photos.map((p, i) => ({
             key: p.position,
             src: photoUrl(p.path),

@@ -82,7 +82,7 @@ export function AdminListingRow({
   return (
     <li className="space-y-2 rounded-lg border border-stone-200 bg-white p-3">
       <div className="flex gap-3">
-        <div className="w-24 shrink-0 overflow-hidden rounded bg-stone-100">
+        <div className="w-24 shrink-0 self-start overflow-hidden rounded bg-stone-100">
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photoUrl(cover.thumb_path)} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />

@@ -187,7 +187,9 @@
     "notFound": "This ad is not available. It may have been sold or removed.",
     "photoOf": "Photo {n} of {total}",
     "latest": "Latest ads",
-    "noPhoto": "No photo"
+    "noPhoto": "No photo",
+    "enlarge": "View full screen",
+    "close": "Close"
   },
   "myAds": {
     "title": "My ads",
