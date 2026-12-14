@@ -29,7 +29,7 @@ export function ListingCard({
       href={`/${locale}/listing/${listing.id}`}
       className="flex gap-3 overflow-hidden rounded-lg border border-stone-200 bg-white p-2 hover:border-brand/50"
     >
-      <div className="relative w-32 shrink-0 overflow-hidden rounded-md bg-stone-100 sm:w-40">
+      <div className="relative w-32 shrink-0 self-start overflow-hidden rounded-md bg-stone-100 sm:w-40">
         {listing.cover_thumb ? (
           // Plain <img>: thumbnails are already ~400 px / <30 KB, no optimiser needed.
           // eslint-disable-next-line @next/next/no-img-element
@@ -38,7 +38,7 @@ export function ListingCard({
             alt=""
             loading="lazy"
             decoding="async"
-            className="aspect-[4/3] h-full w-full object-cover"
+            className="aspect-[4/3] w-full object-cover"
           />
         ) : (
           <span className="flex aspect-[4/3] items-center justify-center text-xs text-stone-400">{noPhotoLabel}</span>
