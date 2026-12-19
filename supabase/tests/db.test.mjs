@@ -320,6 +320,8 @@ await expectErr('11th saved search refused', G, saveSearch(G, 11), 'SEARCH_LIMIT
 await expectOk('saved searches are private', H, `select count(*)::int n from public.saved_searches`, r => r[0].n === 0);
 await expectOk('owner can mark a search as seen', G, `update public.saved_searches set last_seen_at = now() where name = 'Search 1' returning id`, r => r.length === 1);
 await expectOk('other users cannot change it', H, `update public.saved_searches set name = 'x' where user_id = '${G}' returning id`, r => r.length === 0);
+await expectOk('a search can be saved without sending user_id (as the app does)', H, `insert into public.saved_searches (name, query) values ('From the app', 'make=toyota') returning user_id`, r => r[0].user_id === H);
+await expectOk('and it can be removed again', H, `delete from public.saved_searches where name = 'From the app' returning id`, r => r.length === 1);
 await expectOk('owner can delete a search', G, `delete from public.saved_searches where name = 'Search 2' returning id`, r => r.length === 1);
 const K = '00000000-0000-0000-0000-000000000012';
 await db.exec(`insert into auth.users (id, email) values ('${K}', 'k@x.com')`);
