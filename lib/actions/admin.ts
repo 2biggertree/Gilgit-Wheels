@@ -125,3 +125,68 @@ export async function unflagChassis(form: FormData) {
   if (error) back(form, error.message);
   back(form);
 }
+
+// Payments and settings. The money rules live in the database functions; these only call them.
+
+async function callOrder(form: FormData, fn: "confirm_order" | "reject_order" | "refund_order", args: Record<string, string>) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const { error } = await supabase.rpc(fn, { p_order: id.data, ...args });
+  if (error) back(form, error.message.includes("ORDER_STATE") ? "That order was already handled." : error.message);
+  updateTag(TAGS.listings); // plans change who is shown as a dealer and how many ads are visible
+  back(form);
+}
+
+export async function confirmOrder(form: FormData) {
+  await callOrder(form, "confirm_order", {});
+}
+
+export async function rejectOrder(form: FormData) {
+  const reason = String(form.get("reason") ?? "").trim().slice(0, 300);
+  if (reason.length < 3) back(form, "Write a short reason so the buyer knows what to fix.");
+  await callOrder(form, "reject_order", { p_reason: reason });
+}
+
+export async function refundOrder(form: FormData) {
+  await callOrder(form, "refund_order", { p_note: String(form.get("note") ?? "").trim().slice(0, 300) });
+}
+
+const productForm = z.object({
+  code: z.string().regex(/^[a-z_]{3,40}$/),
+  price_pkr: z.coerce.number().int().min(0).max(1_000_000),
+  duration_days: z.coerce.number().int().min(1).max(365),
+  listing_limit: z.coerce.number().int().min(1).max(1000),
+});
+
+export async function saveProduct(form: FormData) {
+  const supabase = await adminClient();
+  const parsed = productForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) back(form, "Check the price, days and ad limit.");
+  const { code, ...values } = parsed.data;
+  const { error } = await supabase.from("products").update(values).eq("code", code);
+  if (error) back(form, error.message);
+  back(form);
+}
+
+const clean = (form: FormData, key: string) => String(form.get(key) ?? "").trim().slice(0, 100);
+
+export async function saveSettings(form: FormData) {
+  const supabase = await adminClient();
+  const free = z.coerce.number().int().min(1).max(100).safeParse(form.get("free_ad_limit"));
+  const hours = z.coerce.number().int().min(1).max(720).safeParse(form.get("order_expiry_hours"));
+  if (!free.success || !hours.success) back(form, "Check the free ad limit and the order deadline.");
+  const accounts = {
+    jazzcash: { title: clean(form, "jc_title"), number: clean(form, "jc_number") },
+    easypaisa: { title: clean(form, "ep_title"), number: clean(form, "ep_number") },
+    bank: { bank: clean(form, "bank_bank"), title: clean(form, "bank_title"), number: clean(form, "bank_number") },
+  };
+  const { error } = await supabase.from("settings").upsert([
+    { key: "free_ad_limit", value: free.data },
+    { key: "order_expiry_hours", value: hours.data },
+    { key: "payment_accounts", value: accounts },
+  ]);
+  if (error) back(form, error.message);
+  updateTag(TAGS.listings); // the free limit decides which ads are shown
+  back(form);
+}

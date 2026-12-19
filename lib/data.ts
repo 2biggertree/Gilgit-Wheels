@@ -144,11 +144,15 @@ export async function getDealer(slug: string): Promise<Dealer | null> {
   if (!db || !/^[a-z0-9-]{3,60}$/.test(slug)) return null;
   const { data, error } = await db
     .from("dealers")
-    .select("slug, name, town_id, whatsapp, address, verified")
+    .select("id, slug, name, town_id, whatsapp, address, verified")
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw error;
-  return data as Dealer | null;
+  if (!data) return null;
+  // The page is public only while the dealer has a running plan.
+  const { count } = await db.from("active_dealers").select("dealer_id", { count: "exact", head: true }).eq("dealer_id", data.id);
+  if (!count) return null;
+  return { slug: data.slug, name: data.name, town_id: data.town_id, whatsapp: data.whatsapp, address: data.address, verified: data.verified } as Dealer;
 }
 
 /** Live ad ids and dealer slugs for sitemap.xml. */
@@ -159,11 +163,14 @@ export async function getSitemapData(): Promise<{ listings: { id: string; update
 
   const db = createSupabasePublic();
   if (!db) return { listings: [], dealers: [] };
-  const [listings, dealers] = await Promise.all([
+  const [listings, active] = await Promise.all([
     db.from("listings_public").select("id, updated_at").eq("status", "live").order("published_at", { ascending: false }).limit(5000),
-    db.from("dealers").select("slug").limit(1000),
+    db.from("active_dealers").select("dealer_id").limit(1000), // only dealers with a running plan have a page
   ]);
   if (listings.error) throw listings.error;
+  if (active.error) throw active.error;
+  const ids = (active.data ?? []).map((d) => d.dealer_id as string);
+  const dealers = ids.length ? await db.from("dealers").select("slug").in("id", ids) : { data: [], error: null };
   if (dealers.error) throw dealers.error;
   return { listings: listings.data ?? [], dealers: dealers.data ?? [] };
 }

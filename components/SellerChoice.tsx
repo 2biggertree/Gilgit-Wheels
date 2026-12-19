@@ -37,7 +37,7 @@ export function SellerChoice({
     start(async () => {
       const res = await becomeDealer({ name, townId, whatsapp, address });
       if (!res.ok) return setError(t.errors[res.code]);
-      router.replace(done);
+      router.replace(`/${locale}/account/dealer`);
       router.refresh();
     });
   }

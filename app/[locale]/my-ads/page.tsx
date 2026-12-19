@@ -61,6 +61,9 @@ async function MyAdsList() {
     .returns<Row[]>();
   if (error) throw error;
 
+  const { data: hiddenRows } = await supabase!.from("my_hidden_ads").select("listing_id");
+  const overLimit = new Set((hiddenRows ?? []).map((r) => r.listing_id as string));
+
   const postLink = (
     <Link href={`/${locale}/post`} className="inline-block rounded-lg bg-brand px-4 py-2 font-semibold text-white">
       {t.nav.postAd}
@@ -89,8 +92,8 @@ async function MyAdsList() {
               thumb={cover ? photoUrl(cover.thumb_path) : undefined}
               title={title}
               price={formatPrice(ad.price_pkr, locale)}
-              status={t.myAds.status[ad.status]}
-              tone={STATUS_TONE[ad.status]}
+              status={overLimit.has(ad.id) ? t.myAds.planHidden : t.myAds.status[ad.status]}
+              tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : STATUS_TONE[ad.status]}
             >
               <MyAdActions id={ad.id} locale={locale} status={ad.status} t={t.myAds} errorsT={t.errors} />
             </MyAdRow>
