@@ -1,6 +1,6 @@
 # GilgitWheels
 
-Mobile-first car marketplace for Gilgit-Baltistan and the north. Every ad shows its paperwork status (custom-paid, NCP, GB temporary registration…) and where the car may be driven. The product spec is in `spec (3).md`.
+Mobile-first car marketplace for Gilgit-Baltistan and the north. Every ad shows its paperwork status (custom-paid, NCP, GB temporary registration…) and where the car may be driven. The product spec is in `spec.md`.
 
 **Stack:** Next.js 16 (App Router, Cache Components) · Tailwind 4 · Supabase (Postgres + RLS, email + password auth, storage) · Vercel.
 
