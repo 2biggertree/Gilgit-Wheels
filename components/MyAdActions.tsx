@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { setListingStatus } from "@/lib/actions/listings";
+import { renewListing, setListingStatus } from "@/lib/actions/listings";
 import type { Locale } from "@/lib/i18n";
 import type { ListingStatus } from "@/lib/types";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
@@ -11,12 +11,14 @@ export function MyAdActions({
   id,
   locale,
   status,
+  canRenew,
   t,
   errorsT,
 }: {
   id: string;
   locale: Locale;
   status: ListingStatus;
+  canRenew: boolean;
   t: Dictionary["myAds"];
   errorsT: Dictionary["errors"];
 }) {
@@ -33,14 +35,27 @@ export function MyAdActions({
     });
   };
 
+  const renew = () => {
+    setError(null);
+    start(async () => {
+      const res = await renewListing(id);
+      if (!res.ok) setError(errorsT[res.code] ?? errorsT.GENERIC);
+    });
+  };
+
   const btn = "rounded-md border border-stone-300 px-2.5 py-1 text-sm hover:bg-stone-50 disabled:opacity-50";
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2 pt-1">
+        {canRenew && (
+          <button type="button" disabled={pending} className={`${btn} border-brand bg-brand text-white hover:bg-brand-dark`} onClick={renew}>
+            {pending ? t.renewing : t.renew}
+          </button>
+        )}
         {status === "live" && (
           <Link href={`/${locale}/listing/${id}`} className={btn}>{t.view}</Link>
         )}
-        {(status === "live" || status === "pending") && (
+        {(status === "live" || status === "pending" || status === "expired") && (
           <>
             <Link href={`/${locale}/my-ads/${id}/edit`} className={btn}>{t.edit}</Link>
             <button type="button" disabled={pending} className={btn} onClick={() => change("sold", t.confirmSold)}>

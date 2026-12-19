@@ -329,5 +329,48 @@ await expectOk('a new user saves an ad and a search', K, `${fav(K, pubAd)}; ${sa
 await db.exec(`delete from auth.users where id='${K}'`);
 await expectOk('deleting a user removes their saved data', null, `select (select count(*) from public.favourites where user_id='${K}')::int f, (select count(*) from public.saved_searches where user_id='${K}')::int s`, r => r[0].f === 0 && r[0].s === 0);
 
+// ---------------------------------------------------------------------------
+// Ad expiry and renewal
+// ---------------------------------------------------------------------------
+const M = '00000000-0000-0000-0000-000000000013';
+await db.exec(`insert into auth.users (id, email) values ('${M}', 'm@x.com'); update public.profiles set whatsapp='+923001230013' where id='${M}';`);
+const m1 = (await expectOk('seller posts an ad', M, ins(M, 'custom_paid', gilgit, 'EXP0001'), r => r[0].status === 'pending'))[0].id;
+await expectOk('no expiry date while pending', null, `select expires_at from public.listings where id='${m1}'`, r => r[0].expires_at === null);
+await expectOk('admin approves it', C, `update public.listings set status='live' where id='${m1}' returning status`, r => r[0].status === 'live');
+await expectOk('approval starts the 60 days', null, `select extract(epoch from (expires_at - now())) / 86400 d from public.listings where id='${m1}'`, r => r[0].d > 59.9 && r[0].d <= 60);
+const pubCount = (id) => `select count(*)::int n from public.listings_public where id='${id}'`;
+await expectOk('ad is public', 'anon', pubCount(m1), r => r[0].n === 1);
+await expectErr('too early to renew', M, `select public.renew_listing('${m1}')`, 'RENEW_NOT_ALLOWED');
+await expectErr('seller cannot set live/expired directly', M, `update public.listings set status='expired' where id='${m1}'`, 'STATUS_CHANGE_NOT_ALLOWED');
+await expectErr('anon cannot renew', 'anon', `select public.renew_listing('${m1}')`, 'permission denied');
+await expectErr('anon cannot run the expiry job', 'anon', `select public.expire_listings()`, 'permission denied');
+await expectErr('a signed-in user cannot run the expiry job', G, `select public.expire_listings()`, 'permission denied');
+
+await db.exec(`update public.listings set expires_at = now() + interval '3 days' where id='${m1}'`);
+await expectErr('another seller cannot renew it', G, `select public.renew_listing('${m1}')`, 'NOT_FOUND');
+await expectOk('3 days left: still public', 'anon', pubCount(m1), r => r[0].n === 1);
+await expectOk('3 days left: renewal allowed', M, `select public.renew_listing('${m1}') e`, r => !!r[0].e);
+await expectOk('it stays live without a new review', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'live');
+await expectOk('renewal restarts the 60 days', null, `select extract(epoch from (expires_at - now())) / 86400 d from public.listings where id='${m1}'`, r => r[0].d > 59.9);
+
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${m1}'`);
+await expectOk('past its date: gone from public at once', 'anon', pubCount(m1), r => r[0].n === 0);
+await expectOk('the job marks it expired', null, `select public.expire_listings() n`, r => r[0].n === 1);
+await expectOk('owner sees it as expired', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'expired');
+await expectOk('expired ads do not count toward the limit', null, `select count(*)::int n from public.listings where owner_id='${M}' and status in ('pending','live')`, r => r[0].n === 0);
+await expectOk('seller can still edit an expired ad (stays expired)', M, `update public.listings set price_pkr = 7500000 where id='${m1}' returning status`, r => r[0].status === 'expired');
+await expectOk('expired ad can be renewed', M, `select public.renew_listing('${m1}') e`, r => !!r[0].e);
+await expectOk('and is live again', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'live');
+await expectOk('and is public again', 'anon', pubCount(m1), r => r[0].n === 1);
+
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${m1}'; select public.expire_listings();`);
+const room = (await db.query(`select public.owner_ad_limit('${M}') n`)).rows[0].n;
+for (let i = 0; i < room; i++) await expectOk(`seller fills the limit (${i + 1}/${room})`, M, ins(M, 'custom_paid', gilgit, 'EXPX' + i), r => r.length === 1);
+await expectErr('renewing an expired ad over the limit is refused', M, `select public.renew_listing('${m1}')`, 'AD_LIMIT');
+await db.exec(`update public.listings set status='expired', expires_at = now() - interval '5 days' where id='${m1}'`);
+await expectOk('admin can put an expired ad back live with a fresh 60 days', C, `update public.listings set status='live' where id='${m1}' returning extract(epoch from (expires_at - now())) / 86400 d`, r => r[0].d > 59.9);
+await db.exec(`update public.listings set status='expired' where id='${m1}'`);
+await expectOk('expired ads can be deleted', M, `update public.listings set status='deleted' where id='${m1}' returning status`, r => r[0].status === 'deleted');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

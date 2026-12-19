@@ -61,6 +61,7 @@ export type ListingErrorCode =
   | "AD_LIMIT"
   | "NOT_FOUND"
   | "STATUS_CHANGE_NOT_ALLOWED"
+  | "RENEW_NOT_ALLOWED"
   | "GENERIC";
 
 const DB_CODES: ListingErrorCode[] = [
@@ -71,6 +72,7 @@ const DB_CODES: ListingErrorCode[] = [
   "STATUS_CHANGE_NOT_ALLOWED",
   "WHATSAPP_REQUIRED",
   "AD_LIMIT",
+  "RENEW_NOT_ALLOWED",
 ];
 
 /** Map a Postgres/PostgREST error to one of our codes. */

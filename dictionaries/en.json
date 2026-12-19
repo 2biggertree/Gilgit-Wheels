@@ -164,7 +164,8 @@
     "STATUS_CHANGE_NOT_ALLOWED": "This change is not allowed.",
     "GENERIC": "Something went wrong. Please try again.",
     "UPLOAD": "A photo failed to upload. Check your connection and try again.",
-    "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan)."
+    "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan).",
+    "RENEW_NOT_ALLOWED": "This ad can only be renewed in its last 7 days or after it expires."
   },
   "listing": {
     "price": "Price",
@@ -200,6 +201,7 @@
       "live": "Live",
       "hidden": "Hidden by admin",
       "sold": "Sold",
+      "expired": "Expired",
       "deleted": "Deleted"
     },
     "edit": "Edit",
@@ -209,7 +211,12 @@
     "confirmDelete": "Delete this ad? This cannot be undone.",
     "confirmSold": "Mark this ad as sold?",
     "editRequeues": "Saving changes sends a live ad back for a quick review.",
-    "planHidden": "Not shown: over your ad limit"
+    "planHidden": "Not shown: over your ad limit",
+    "renew": "Renew",
+    "renewing": "Renewing…",
+    "expiredNote": "This ad ran its 60 days and is no longer shown. Renew it to put it back live, free.",
+    "expiresToday": "Expires today. Renew to keep it live.",
+    "expiresIn": "Expires in {n} days. Renew to keep it live."
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",

@@ -35,3 +35,8 @@ export function photoUrl(path: string) {
 export function carTitle(l: { make_name: string; model_name: string; variant: string | null; year: number }) {
   return [l.make_name, l.model_name, l.variant, l.year].filter(Boolean).join(" ");
 }
+
+/** Whole days from now until an ISO date (rounded up; 0 or less means it has passed). */
+export function daysUntil(iso: string): number {
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+}
