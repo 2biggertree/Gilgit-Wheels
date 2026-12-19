@@ -58,6 +58,7 @@ export type ListingErrorCode =
   | "MODEL_MAKE_MISMATCH"
   | "BANNED"
   | "WHATSAPP_REQUIRED"
+  | "AD_LIMIT"
   | "NOT_FOUND"
   | "STATUS_CHANGE_NOT_ALLOWED"
   | "GENERIC";
@@ -69,6 +70,7 @@ const DB_CODES: ListingErrorCode[] = [
   "MODEL_MAKE_MISMATCH",
   "STATUS_CHANGE_NOT_ALLOWED",
   "WHATSAPP_REQUIRED",
+  "AD_LIMIT",
 ];
 
 /** Map a Postgres/PostgREST error to one of our codes. */

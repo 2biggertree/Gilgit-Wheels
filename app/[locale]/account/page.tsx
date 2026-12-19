@@ -8,6 +8,7 @@ import { LoginPrompt } from "@/components/LoginPrompt";
 import { fill } from "@/lib/i18n";
 import { localName } from "@/lib/options";
 import { formatPkMobile } from "@/lib/phone";
+import { formatDate } from "@/lib/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -33,8 +34,21 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const [{ data: profile }, { data: ads }, { data: dealer }] = await Promise.all([
     supabase!.from("profiles").select("full_name, email, whatsapp, town_id").eq("id", user.id).maybeSingle(),
     supabase!.from("listings").select("status").eq("owner_id", user.id),
-    supabase!.from("dealers").select("name, slug, verified").eq("owner_id", user.id).maybeSingle(),
+    supabase!.from("dealers").select("id, name, slug, verified").eq("owner_id", user.id).maybeSingle(),
   ]);
+  const { data: planRow } = dealer
+    ? await supabase!
+        .from("dealer_subscriptions")
+        .select("product_code, ends_at, starts_at")
+        .eq("dealer_id", dealer.id)
+        .gt("ends_at", new Date().toISOString())
+        .order("ends_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  const { data: planProduct } = planRow
+    ? await supabase!.from("products").select("name_en, name_ur").eq("code", planRow.product_code).maybeSingle()
+    : { data: null };
   const town = reference.towns.find((x) => x.id === profile?.town_id);
   const count = (s: string) => ads?.filter((x) => x.status === s).length ?? 0;
   const total = STATUSES.reduce((n, s) => n + count(s), 0);
@@ -71,7 +85,18 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           <>
             <p className="font-medium" dir="auto">{dealer.name} · {t.listing.dealer}</p>
             <p className="text-sm text-stone-600">{dealer.verified ? t.dealer.verified : a.awaiting}</p>
-            <Link href={`/${locale}/dealer/${dealer.slug}`} className="text-sm text-brand underline">{a.dealerPage}</Link>
+            <p className="text-sm">
+              {a.plan}:{" "}
+              <span className="font-medium">
+                {planRow && planProduct
+                  ? fill(a.planUntil, { name: locale === "ur" ? planProduct.name_ur : planProduct.name_en, date: formatDate(planRow.ends_at, locale) })
+                  : a.noPlan}
+              </span>
+            </p>
+            <p className="flex flex-wrap gap-x-4 text-sm">
+              <Link href={`/${locale}/account/dealer`} className="text-brand underline">{a.managePlan}</Link>
+              {planRow && <Link href={`/${locale}/dealer/${dealer.slug}`} className="text-brand underline">{a.dealerPage}</Link>}
+            </p>
           </>
         ) : (
           <>

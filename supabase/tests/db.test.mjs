@@ -206,5 +206,100 @@ await expectOk('bike is in the public view', 'anon', `select body_type from publ
 await expectErr('bike model cannot be posted as a car', D, bikeAd(cg125, 'sedan'), 'MODEL_MAKE_MISMATCH');
 await expectErr('car model cannot be posted as a bike', D, bikeAd(civic, 'bike'), 'MODEL_MAKE_MISMATCH');
 
+// Dealer plans, ad limits and payments
+const G = '00000000-0000-0000-0000-000000000010';
+const H = '00000000-0000-0000-0000-000000000011';
+await db.exec(`insert into auth.users (id, email) values ('${G}', 'g@x.com'), ('${H}', 'h@x.com');
+  update public.profiles set whatsapp='+923001230010' where id='${G}';
+  update public.profiles set whatsapp='+923001230011' where id='${H}';
+  insert into public.dealers (owner_id, slug, name, town_id, whatsapp) values ('${H}', 'plan-test', 'Plan Test Motors', ${gilgit}, '+923001230011');`);
+const hDealer = (await db.query(`select id from public.dealers where owner_id='${H}'`)).rows[0].id;
+const limitOf = (who) => `select public.owner_ad_limit('${who}') n`;
+const newOrder = async (who, product = 'plan_basic') =>
+  (await expectOk('create ' + product + ' order', who, `select public.create_order('${product}') id`, r => r[0].id))?.[0]?.id;
+const pay = (id, txn = 'TXN123456', proof = 'null') => `select public.submit_payment('${id}', 'jazzcash', '${txn}', ${proof})`;
+const payConfirm = async (id) => {
+  await expectOk('submit payment', H, pay(id));
+  await expectOk('admin confirms', C, `select public.confirm_order('${id}')`);
+};
+const daysLeft = `select extract(epoch from (max(ends_at) - now())) / 86400 as d from public.dealer_subscriptions where dealer_id='${hDealer}'`;
+
+// Free limit for a private seller
+await expectOk('free limit is 3', null, limitOf(G), r => r[0].n === 3);
+for (let i = 1; i <= 3; i++) await expectOk('private ad ' + i, G, ins(G, 'custom_paid', gilgit, null));
+await expectErr('4th private ad refused', G, ins(G, 'custom_paid', gilgit, null), 'AD_LIMIT');
+await expectOk('admins are not limited', C, ins(C, 'custom_paid', gilgit, null));
+
+// Orders
+await expectErr('non-dealer cannot order a plan', G, `select public.create_order('plan_basic')`, 'NO_DEALER');
+await expectErr('anon cannot order', 'anon', `select public.create_order('plan_basic')`, 'permission denied');
+await expectErr('unknown product refused', H, `select public.create_order('plan_free')`, 'INVALID');
+const o1 = await newOrder(H);
+await expectOk('order price comes from the product', H, `select amount_pkr, ref_code, status from public.orders where id='${o1}'`,
+  r => r[0].amount_pkr === 2000 && /^GW[A-Z2-9]{4}$/.test(r[0].ref_code) && r[0].status === 'awaiting_payment');
+await expectOk('same product reuses the open order', H, `select public.create_order('plan_basic') id`, r => r[0].id === o1);
+await expectOk('buyer cannot edit an order', H, `update public.orders set status='confirmed', amount_pkr=1 where id='${o1}'`);
+await expectOk('...it had no effect', H, `select status, amount_pkr from public.orders where id='${o1}'`, r => r[0].status === 'awaiting_payment' && r[0].amount_pkr === 2000);
+await expectOk('orders are private to their owner', G, `select count(*)::int n from public.orders`, r => r[0].n === 0);
+await expectErr('transaction id is required', H, pay(o1, 'x'), 'INVALID');
+await expectErr('screenshot must be in own folder', H, pay(o1, 'TXN123456', `'${G}/${o1}/proof.webp'`), 'INVALID');
+await expectErr('confirming an unpaid order is refused', C, `select public.confirm_order('${o1}')`, 'ORDER_STATE');
+await expectOk('payment submitted with screenshot', H, pay(o1, 'TXN123456', `'${H}/${o1}/proof.webp'`));
+await expectErr('buyer cannot confirm own order', H, `select public.confirm_order('${o1}')`, 'FORBIDDEN');
+await expectOk('admin confirms', C, `select public.confirm_order('${o1}')`);
+await expectOk('confirmation is logged', C, `select count(*)::int n from public.admin_log where action='order_confirmed'`, r => r[0].n === 1);
+await expectErr('confirming twice is refused', C, `select public.confirm_order('${o1}')`, 'ORDER_STATE');
+await expectOk('plan raises the limit to 5', null, limitOf(H), r => r[0].n === 5);
+await expectOk('dealer is active', 'anon', `select count(*)::int n from public.active_dealers where dealer_id='${hDealer}'`, r => r[0].n === 1);
+await expectOk('subscription is private to its dealer', G, `select count(*)::int n from public.dealer_subscriptions`, r => r[0].n === 0);
+for (let i = 1; i <= 5; i++) await expectOk('dealer ad ' + i, H, ins(H, 'custom_paid', gilgit, null));
+await expectErr('6th dealer ad refused on Basic', H, ins(H, 'custom_paid', gilgit, null), 'AD_LIMIT');
+await expectOk('admin approves dealer ads', C, `update public.listings set status='live' where owner_id='${H}' returning id`, r => r.length === 5);
+await expectOk('dealer link shown while plan runs', 'anon', `select count(*)::int n from public.listings_public where dealer_slug='plan-test'`, r => r[0].n === 5);
+
+// Renewing and switching plans
+const o2 = await newOrder(H);
+await payConfirm(o2);
+await expectOk('renewal adds 30 days', C, daysLeft, r => r[0].d > 59 && r[0].d < 61);
+const o3 = await newOrder(H, 'plan_standard');
+await payConfirm(o3);
+await expectOk('upgrade credits unused days (30 + 60 x 2000/5000)', C, daysLeft, r => r[0].d > 53 && r[0].d < 55);
+await expectOk('upgrade raises the limit to 15', null, limitOf(H), r => r[0].n === 15);
+
+// A refund ends the plan; extra ads drop out of public view
+await expectOk('admin refunds the upgrade', C, `select public.refund_order('${o3}', 'test')`);
+await expectOk('refunded order status', H, `select status from public.orders where id='${o3}'`, r => r[0].status === 'refunded');
+await expectOk('limit falls back to free', null, limitOf(H), r => r[0].n === 3);
+await expectOk('no running plan', 'anon', `select count(*)::int n from public.active_dealers where dealer_id='${hDealer}'`, r => r[0].n === 0);
+await expectOk('only the newest 3 ads stay public, dealer link gone', 'anon',
+  `select count(*)::int n, count(dealer_slug)::int s from public.listings_public where dealer_id='${hDealer}'`, r => r[0].n === 3 && r[0].s === 0);
+await expectOk('owner sees which ads are out of view', H, `select count(*)::int n from public.my_hidden_ads`, r => r[0].n === 2);
+await expectOk('others see none of them', G, `select count(*)::int n from public.my_hidden_ads`, r => r[0].n === 0);
+await expectErr('over the limit, no new ads', H, ins(H, 'custom_paid', gilgit, null), 'AD_LIMIT');
+
+// Expiry, rejection, resubmission
+const o4 = await newOrder(H);
+await db.exec(`update public.orders set expires_at = now() - interval '1 hour' where id='${o4}'`);
+await expectErr('expired order cannot be paid', H, pay(o4), 'ORDER_EXPIRED');
+const o5 = await newOrder(H);
+await expectOk('an expired order is replaced by a new one', null, `select ('${o5}' <> '${o4}') ok`, r => r[0].ok);
+await expectOk('submit', H, pay(o5));
+await expectOk('admin rejects with a reason', C, `select public.reject_order('${o5}', 'Payment not found')`);
+await expectOk('buyer sees the reason', H, `select status, note from public.orders where id='${o5}'`, r => r[0].status === 'rejected' && r[0].note === 'Payment not found');
+await expectOk('buyer can send details again', H, pay(o5, 'TXN-NEW-777'));
+
+// Settings are admin-only; the free limit is adjustable
+await expectOk('buyer cannot change settings', H, `update public.settings set value='100' where key='free_ad_limit'`);
+await expectOk('...it had no effect', null, limitOf(G), r => r[0].n === 3);
+await expectOk('admin changes the free limit', C, `update public.settings set value='4' where key='free_ad_limit' returning value`);
+await expectOk('new limit applies', G, ins(G, 'custom_paid', gilgit, null));
+await expectOk('settings change was logged', C, `select count(*)::int n from public.admin_log where action='settings_updated'`, r => r[0].n === 1);
+
+// Payment screenshots are private
+await expectOk('owner uploads own screenshot', H, `insert into storage.objects (bucket_id, name) values ('payment-proofs', '${H}/${o1}/proof.webp')`);
+await expectErr('cannot upload into someone else folder', G, `insert into storage.objects (bucket_id, name) values ('payment-proofs', '${H}/${o1}/x.webp')`, 'row-level security');
+await expectOk('other users cannot see it', G, `select count(*)::int n from storage.objects where bucket_id='payment-proofs'`, r => r[0].n === 0);
+await expectOk('admin can see it', C, `select count(*)::int n from storage.objects where bucket_id='payment-proofs'`, r => r[0].n === 1);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

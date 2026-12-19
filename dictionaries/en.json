@@ -163,7 +163,8 @@
     "NOT_FOUND": "Ad not found.",
     "STATUS_CHANGE_NOT_ALLOWED": "This change is not allowed.",
     "GENERIC": "Something went wrong. Please try again.",
-    "UPLOAD": "A photo failed to upload. Check your connection and try again."
+    "UPLOAD": "A photo failed to upload. Check your connection and try again.",
+    "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan)."
   },
   "listing": {
     "price": "Price",
@@ -207,7 +208,8 @@
     "view": "View",
     "confirmDelete": "Delete this ad? This cannot be undone.",
     "confirmSold": "Mark this ad as sold?",
-    "editRequeues": "Saving changes sends a live ad back for a quick review."
+    "editRequeues": "Saving changes sends a live ad back for a quick review.",
+    "planHidden": "Not shown: over your ad limit"
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",
@@ -379,7 +381,11 @@
     "type": "Account type",
     "awaiting": "Waiting for verification",
     "dealerPage": "View my dealer page",
-    "becomeDealer": "Are you a dealer? Set up a dealer profile"
+    "becomeDealer": "Are you a dealer? Set up a dealer profile",
+    "plan": "Plan",
+    "noPlan": "No plan yet",
+    "planUntil": "{name} until {date}",
+    "managePlan": "Plans and payments"
   },
   "welcome": {
     "title": "How will you use GilgitWheels?",
@@ -402,5 +408,85 @@
       "whatsapp": "Enter a valid Pakistani mobile number.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "plans": {
+    "title": "Dealer plan",
+    "noDealer": "Set up a dealer profile first, then you can choose a plan.",
+    "setUp": "Set up dealer profile",
+    "current": "Your plan",
+    "none": "No plan yet",
+    "until": "{name} plan, active until {date}",
+    "adsUsed": "{used} of {limit} active ads used",
+    "freeNote": "Without a plan you can post {n} ads for free, and your dealer page stays hidden.",
+    "pageHidden": "Your dealer page is hidden until you have a plan.",
+    "pageLive": "Your dealer page is live.",
+    "viewPage": "View dealer page",
+    "choose": "Choose plan",
+    "renew": "Renew",
+    "switch": "Switch to this plan",
+    "perMonth": "per month",
+    "limit": "{n} active ads",
+    "page": "Public dealer page",
+    "creditNote": "If you switch plans, your unused days are credited.",
+    "orderWaiting": "You have an unpaid order ({ref}).",
+    "continuePay": "Continue to payment",
+    "payments": "My payments",
+    "fallbackName": "Your dealership"
+  },
+  "pay": {
+    "title": "Payment",
+    "product": "Order",
+    "amount": "Amount",
+    "ref": "Reference code",
+    "refHint": "Write this code in the note of your payment.",
+    "status": {
+      "awaiting_payment": "Waiting for your payment",
+      "submitted": "Checking your payment",
+      "confirmed": "Paid and confirmed",
+      "rejected": "Payment not accepted",
+      "refunded": "Refunded",
+      "expired": "Expired"
+    },
+    "sendTo": "Send the money to one of these accounts",
+    "accountTitle": "Account title",
+    "number": "Number",
+    "bank": "Bank",
+    "notSet": "Payment details are not available yet. Please try again later.",
+    "methods": {
+      "jazzcash": "JazzCash",
+      "easypaisa": "Easypaisa",
+      "bank": "Bank transfer"
+    },
+    "method": "How did you pay?",
+    "txn": "Transaction ID",
+    "txnHint": "From the confirmation message or receipt.",
+    "proof": "Screenshot of the payment (optional)",
+    "submit": "I have paid",
+    "working": "Please wait…",
+    "submittedNote": "Thank you. We are checking your payment. This usually takes a few hours. Your plan starts as soon as it is confirmed.",
+    "confirmedNote": "Payment confirmed. Your plan is active.",
+    "rejectedNote": "We could not confirm this payment: {reason}. Check the details and send them again.",
+    "refundedNote": "This payment was refunded.",
+    "expiredNote": "This order has expired. Start again from the plans page.",
+    "expiresAt": "Pay before {date}",
+    "yourDetails": "Your payment details",
+    "back": "Back to plans",
+    "errors": {
+      "NOT_SIGNED_IN": "Please log in again.",
+      "NO_DEALER": "Set up a dealer profile first.",
+      "BANNED": "Your account cannot make payments.",
+      "TOO_MANY_ORDERS": "You have too many unpaid orders. Finish or wait for the old ones to expire.",
+      "INVALID": "Check the transaction ID (at least 4 characters) and try again.",
+      "ORDER_EXPIRED": "This order has expired. Start again from the plans page.",
+      "ORDER_STATE": "This order was already handled.",
+      "NOT_FOUND": "Order not found.",
+      "UPLOAD": "The screenshot could not be uploaded. Check your connection and try again.",
+      "GENERIC": "Something went wrong. Please try again."
+    }
+  },
+  "payments": {
+    "title": "My payments",
+    "empty": "No payments yet.",
+    "view": "View"
   }
 }
