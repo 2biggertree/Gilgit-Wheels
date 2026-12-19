@@ -106,6 +106,15 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         )}
       </section>
 
+      <section className="grid grid-cols-2 gap-3">
+        <Link href={`/${locale}/account/favourites`} className="rounded-lg border border-stone-200 bg-white p-4 text-center font-semibold">
+          ♥ {t.saved.favourites.title}
+        </Link>
+        <Link href={`/${locale}/account/searches`} className="rounded-lg border border-stone-200 bg-white p-4 text-center font-semibold">
+          🔔 {t.saved.searches.title}
+        </Link>
+      </section>
+
       <section className="space-y-3 rounded-lg border border-stone-200 bg-white p-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-semibold">{t.myAds.title}</h2>

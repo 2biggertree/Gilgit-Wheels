@@ -8,6 +8,7 @@ import { BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, label } f
 import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
+import { FavouriteButton } from "@/components/FavouriteButton";
 import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -93,6 +94,7 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge listing={l} locale={locale} />
           {sold && <span className="rounded-full bg-stone-800 px-2 py-0.5 text-xs font-semibold text-white">{tl.sold}</span>}
+          <FavouriteButton listingId={l.id} variant="text" className="ms-auto" />
         </div>
         <h1 className="text-xl font-bold" dir="auto">{title}</h1>
         <p className="text-2xl font-bold text-brand-dark">

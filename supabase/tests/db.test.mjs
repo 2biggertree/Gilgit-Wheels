@@ -301,5 +301,33 @@ await expectErr('cannot upload into someone else folder', G, `insert into storag
 await expectOk('other users cannot see it', G, `select count(*)::int n from storage.objects where bucket_id='payment-proofs'`, r => r[0].n === 0);
 await expectOk('admin can see it', C, `select count(*)::int n from storage.objects where bucket_id='payment-proofs'`, r => r[0].n === 1);
 
+// Favourites and saved searches
+const pubAd = (await db.query(`select id from public.listings_public limit 1`)).rows[0].id;
+const pendingAd = (await db.query(`select id from public.listings where status = 'pending' limit 1`)).rows[0].id;
+const fav = (who, id) => `insert into public.favourites (user_id, listing_id) values ('${who}', '${id}')`;
+await expectOk('save a public ad', G, fav(G, pubAd));
+await expectErr('saving twice is refused', G, fav(G, pubAd), 'duplicate key');
+await expectErr('cannot save an ad that is not public', G, fav(G, pendingAd), 'row-level security');
+await expectErr('cannot save for someone else', G, fav(H, pubAd), 'row-level security');
+await expectErr('anon cannot save', 'anon', fav(G, pubAd), 'row-level security');
+await expectOk('saved ads are private', H, `select count(*)::int n from public.favourites`, r => r[0].n === 0);
+await expectOk('owner sees their saved ad', G, `select count(*)::int n from public.favourites`, r => r[0].n === 1);
+await expectOk('other users cannot remove it', H, `delete from public.favourites where user_id='${G}' returning listing_id`, r => r.length === 0);
+await expectOk('owner can remove it', G, `delete from public.favourites where listing_id='${pubAd}' returning listing_id`, r => r.length === 1);
+const saveSearch = (who, n) => `insert into public.saved_searches (user_id, name, query) values ('${who}', 'Search ${n}', 'make=toyota&priceMax=80') returning id`;
+for (let i = 1; i <= 10; i++) await expectOk('saved search ' + i, G, saveSearch(G, i));
+await expectErr('11th saved search refused', G, saveSearch(G, 11), 'SEARCH_LIMIT');
+await expectOk('saved searches are private', H, `select count(*)::int n from public.saved_searches`, r => r[0].n === 0);
+await expectOk('owner can mark a search as seen', G, `update public.saved_searches set last_seen_at = now() where name = 'Search 1' returning id`, r => r.length === 1);
+await expectOk('other users cannot change it', H, `update public.saved_searches set name = 'x' where user_id = '${G}' returning id`, r => r.length === 0);
+await expectOk('a search can be saved without sending user_id (as the app does)', H, `insert into public.saved_searches (name, query) values ('From the app', 'make=toyota') returning user_id`, r => r[0].user_id === H);
+await expectOk('and it can be removed again', H, `delete from public.saved_searches where name = 'From the app' returning id`, r => r.length === 1);
+await expectOk('owner can delete a search', G, `delete from public.saved_searches where name = 'Search 2' returning id`, r => r.length === 1);
+const K = '00000000-0000-0000-0000-000000000012';
+await db.exec(`insert into auth.users (id, email) values ('${K}', 'k@x.com')`);
+await expectOk('a new user saves an ad and a search', K, `${fav(K, pubAd)}; ${saveSearch(K, 1)}`.split(';')[0]);
+await db.exec(`delete from auth.users where id='${K}'`);
+await expectOk('deleting a user removes their saved data', null, `select (select count(*) from public.favourites where user_id='${K}')::int f, (select count(*) from public.saved_searches where user_id='${K}')::int s`, r => r[0].f === 0 && r[0].s === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

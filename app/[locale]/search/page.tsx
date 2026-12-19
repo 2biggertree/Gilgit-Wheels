@@ -9,6 +9,7 @@ import { fill, type Locale } from "@/lib/i18n";
 import type { Dictionary } from "../dictionaries";
 import type { ReferenceData } from "@/lib/types";
 import { ResultList } from "@/components/ResultList";
+import { SaveSearchForm } from "@/components/SaveSearchForm";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -63,6 +64,8 @@ async function SearchView({ searchParams }: { searchParams: Promise<Record<strin
         </summary>
         <FilterForm f={filters} ref_={ref} locale={locale} t={t} />
       </details>
+
+      <SaveSearchForm locale={locale} query={filtersToQuery(filters, { page: 1 }).replace(/^\?/, "")} t={t.saved} />
 
       {anyBlocked && warningText && (
         <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-950">

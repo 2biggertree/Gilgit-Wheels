@@ -68,8 +68,8 @@ export function LoginForm({
   /** Log-ins go back where they came from; a new account first says whether it is a dealer. */
   function finish(isNew = false) {
     const next = new URLSearchParams(window.location.search).get("next");
-    // ?next=/ur/post: same-site paths only.
-    const back = next && /^\/(en|ur)(\/[\w\-/]*)?$/.test(next) ? next : `/${locale}`;
+    // ?next=/ur/post or /en/search?make=toyota: same-site paths only.
+    const back = next && /^\/(en|ur)(\/[\w\-/]*)?(\?[\w=&%.\-]*)?$/.test(next) ? next : `/${locale}`;
     router.replace(isNew ? `/${locale}/welcome` : back);
     router.refresh();
   }

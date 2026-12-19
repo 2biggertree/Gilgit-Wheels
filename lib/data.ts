@@ -39,7 +39,7 @@ export async function getReferenceData(): Promise<ReferenceData> {
   };
 }
 
-const CARD_FIELDS =
+export const CARD_FIELDS =
   "id, make_name, model_name, variant, year, mileage_km, price_pkr, negotiable, town_en, town_ur, " +
   "paperwork_status, paperwork_en, paperwork_ur, is_ncp, allowed_district_ids, cover_thumb, status, seller_type, dealer_verified, published_at";
 
@@ -122,6 +122,7 @@ export async function searchListings(f: SearchFilters): Promise<{ items: Listing
   if (f.transmission) q = q.eq("transmission", f.transmission);
   if (f.paperwork) q = q.eq("paperwork_status", f.paperwork);
   if (f.seller) q = q.eq("seller_type", f.seller);
+  if (f.since) q = q.gt("published_at", f.since);
   if (f.dealer) q = q.eq("dealer_slug", f.dealer);
 
   const [column, ascending] = SORT_COLUMNS[f.sort];

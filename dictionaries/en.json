@@ -488,5 +488,38 @@
     "title": "My payments",
     "empty": "No payments yet.",
     "view": "View"
+  },
+  "saved": {
+    "save": "Save",
+    "saved": "Saved",
+    "favourites": {
+      "title": "Saved ads",
+      "empty": "You have not saved any ads yet. Tap the heart on an ad to save it.",
+      "unavailable": "This ad is no longer available.",
+      "remove": "Remove"
+    },
+    "searches": {
+      "title": "Saved searches",
+      "empty": "No saved searches yet. Set filters on the search page, then tap Save this search.",
+      "saveThis": "Save this search",
+      "signIn": "Log in to save this search",
+      "name": "Name",
+      "namePlaceholder": "e.g. Prado under 80 lac",
+      "save": "Save",
+      "saving": "Saving…",
+      "savedNote": "Saved.",
+      "seeAll": "See saved searches",
+      "view": "View results",
+      "delete": "Delete",
+      "newCount": "{n} new",
+      "noNew": "No new ads",
+      "allAds": "All ads",
+      "errors": {
+        "NOT_SIGNED_IN": "Please log in again.",
+        "INVALID": "Give this search a name.",
+        "SEARCH_LIMIT": "You can save up to 10 searches. Delete one first.",
+        "GENERIC": "Something went wrong. Please try again."
+      }
+    }
   }
 }

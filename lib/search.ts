@@ -23,6 +23,7 @@ export type SearchFilters = {
   paperwork?: string; // paperwork_statuses.code
   use?: string; // district slug: where the buyer will drive it (drives the NCP warning only)
   dealer?: string; // slug; set by dealer pages, never read from the URL
+  since?: string; // ISO time; set for "new since you looked" counts, never read from the URL
   sort: Sort;
   page: number;
 };
