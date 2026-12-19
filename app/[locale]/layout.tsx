@@ -7,6 +7,7 @@ import { dirOf, locales } from "@/lib/i18n";
 import { LangSwitch } from "@/components/LangSwitch";
 import { AccountSlot } from "@/components/AccountSlot";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { FavouritesProvider } from "@/components/FavouritesProvider";
 
 export async function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   return (
     <html lang={locale} dir={dirOf(locale)} className="h-full">
       <body className="min-h-full flex flex-col bg-stone-50 text-stone-900 antialiased">
+        <FavouritesProvider locale={locale} labels={{ save: t.saved.save, saved: t.saved.saved }}>
         <header className="sticky top-0 z-10 bg-brand text-white shadow-sm">
           {/* Phones: brand, language and account on top, Search and Post an ad on a second row. */}
           <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3 text-sm">
@@ -81,6 +83,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
             <Link href={`/${locale}/privacy`} className="underline">{t.footer.privacy}</Link>
           </p>
         </footer>
+        </FavouritesProvider>
         <ServiceWorkerRegister />
         {process.env.NEXT_PUBLIC_ANALYTICS_DOMAIN && (
           // Privacy-friendly analytics (Plausible): no cookies. Only loads when a domain is configured.

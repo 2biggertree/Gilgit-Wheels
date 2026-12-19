@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import type { ListingCardData } from "@/lib/data";
 import { carTitle, formatKm, formatPrice, photoUrl } from "@/lib/format";
+import { FavouriteButton } from "./FavouriteButton";
 import { StatusBadge } from "./StatusBadge";
 
 export function ListingCard({
@@ -25,6 +26,7 @@ export function ListingCard({
   dealerLabel?: string;
 }) {
   return (
+    <div className="relative">
     <Link
       href={`/${locale}/listing/${listing.id}`}
       className="flex gap-3 overflow-hidden rounded-lg border border-stone-200 bg-white p-2 hover:border-brand/50"
@@ -68,5 +70,7 @@ export function ListingCard({
         {warning && <p className="text-xs font-medium text-amber-800">⚠ {warning}</p>}
       </div>
     </Link>
+    <FavouriteButton listingId={listing.id} className="absolute start-3 top-3" />
+    </div>
   );
 }
