@@ -31,7 +31,7 @@ function refresh(id: string) {
  * records the ad and its photo rows. RLS and the listings_guard trigger
  * enforce ownership, NCP town rules, chassis checks and the review status.
  */
-export async function createListing(input: NewListing): Promise<ActionResult<{ id: string; status: string }>> {
+export async function createListing(input: NewListing): Promise<ActionResult<{ id: string; status: string; payOrder?: string }>> {
   const user = await getSessionUser();
   const supabase = await createSupabaseServer();
   if (!user || !supabase) return fail("NOT_SIGNED_IN");
@@ -59,7 +59,7 @@ export async function createListing(input: NewListing): Promise<ActionResult<{ i
   const { data, error } = await supabase
     .from("listings")
     .insert({ id, owner_id: user.id, ...fields })
-    .select("id, status")
+    .select("id, status, fee_status")
     .single();
   if (error || !data) return fail(toErrorCode(error));
 
@@ -73,7 +73,14 @@ export async function createListing(input: NewListing): Promise<ActionResult<{ i
   }
 
   refresh(id);
-  return { ok: true, id: data.id, status: data.status };
+  // A new ad pays its fee before it can be reviewed: open the order so the seller can go straight to paying.
+  // (If this fails, My ads offers a Pay button.)
+  let payOrder: string | undefined;
+  if (data.fee_status === "unpaid") {
+    const { data: orderId } = await supabase.rpc("create_order", { p_product: "ad_fee", p_listing: id });
+    if (typeof orderId === "string") payOrder = orderId;
+  }
+  return { ok: true, id: data.id, status: data.status, payOrder };
 }
 
 /** Edit an ad's details. A live ad from an unverified seller goes back to review. */

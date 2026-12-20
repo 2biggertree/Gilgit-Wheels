@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { resizePhoto, extFor, type Resized } from "@/lib/images";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/options";
 import { formatPrice, formatRupees, lacToPkr } from "@/lib/format";
 import { normalizePkMobile } from "@/lib/phone";
+import { feeFor, type FeeTier } from "@/lib/fees";
 import type { ListingErrorCode, ListingFields, PhotoRef } from "@/lib/validation";
 import type { ReferenceData, VehicleKind } from "@/lib/types";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
@@ -37,6 +39,8 @@ type Props = {
   reference: ReferenceData;
   t: Dictionary["post"];
   errorsT: Dictionary["errors"];
+  /** Fee bands for a new ad; null when this seller posts free (plan dealers, staff). */
+  feeTiers?: FeeTier[] | null;
   /** Present when editing an existing ad. */
   edit?: { id: string; initial: ListingFields; requeueNote: string };
 };
@@ -104,7 +108,8 @@ async function runLimited<T>(items: T[], limit: number, fn: (item: T, i: number)
   );
 }
 
-export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId, reference, t, errorsT, edit }: Props) {
+export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId, reference, t, errorsT, feeTiers, edit }: Props) {
+  const router = useRouter();
   const steps: Step[] = edit ? STEPS.filter((s) => s !== "photos") : [...STEPS];
   const [stepIndex, setStepIndex] = useState(0);
   const step = steps[stepIndex];
@@ -296,6 +301,8 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     const res = await createListing({ ...fields, whatsapp, id, photos: refs.sort((a, b) => a.position - b.position) });
     setBusy(false);
     if (!res.ok) return showError(res.code);
+    // A new ad pays its fee first: straight to the payment page.
+    if (res.payOrder) return router.push(`/${locale}/pay/${res.payOrder}`);
     setDone({ id: res.id, status: res.status });
   }
 
@@ -548,6 +555,11 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
             {status && <> · {locale === "ur" ? status.label_ur : status.label_en}</>}
           </p>
           {!edit && <p className="text-sm text-stone-500">{photos.length} 📷</p>}
+          {!edit && feeTiers && priceLac > 0 && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {fill(t.feeNote, { fee: formatRupees(feeFor(lacToPkr(priceLac), feeTiers)) })}
+            </p>
+          )}
         </section>
       )}
 

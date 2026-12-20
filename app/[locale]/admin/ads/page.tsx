@@ -38,7 +38,7 @@ export default async function AdsPage({ searchParams }: PageProps<"/[locale]/adm
       <ul className="space-y-3">
         {rows.map((l) => (
           <AdminListingRow key={l.id} l={l} locale={locale}>
-            {l.status !== "live" && l.status !== "deleted" && (
+            {l.status !== "live" && l.status !== "deleted" && l.fee_status !== "unpaid" && (
               <ActionButton action={setListingStatus} fields={{ id: l.id, status: "live" }} returnTo={returnTo} className={btnPrimary}>
                 Make live
               </ActionButton>
