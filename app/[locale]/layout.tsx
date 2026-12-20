@@ -69,6 +69,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
                 loginLabel={t.nav.login}
                 logoutLabel={t.nav.logout}
                 accountLabel={t.account.title}
+                notificationsLabel={t.notifications.title}
               />
             </Suspense>
           </div>
