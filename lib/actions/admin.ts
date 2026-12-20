@@ -225,7 +225,9 @@ export async function markServiceDone(form: FormData) {
   const supabase = await adminClient();
   const id = uuid.safeParse(form.get("id"));
   if (!id.success) back(form, "Invalid request.");
-  const { error } = await supabase.rpc("mark_service_done", { p_id: id.data });
+  const url = String(form.get("url") ?? "").trim();
+  if (!/^https:\/\/(www\.)?instagram\.com\/\S+$/.test(url) || url.length > 300) back(form, "Paste the link of the Instagram post (it starts with https://www.instagram.com/).");
+  const { error } = await supabase.rpc("mark_service_done", { p_id: id.data, p_url: url });
   if (error) back(form, error.message.includes("ORDER_STATE") ? "That one was already handled." : error.message);
   back(form);
 }

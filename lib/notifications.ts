@@ -61,6 +61,8 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
       const query = str(n.data.query).replace(/^\?/, "");
       return `${base}/search${query ? `?${query}` : ""}`;
     }
+    case "instagram_posted":
+      return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "promotion_ending":
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "payment_confirmed":
