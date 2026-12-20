@@ -41,13 +41,13 @@ export async function getReferenceData(): Promise<ReferenceData> {
 
 export const CARD_FIELDS =
   "id, make_name, model_name, variant, year, mileage_km, price_pkr, negotiable, town_en, town_ur, " +
-  "paperwork_status, paperwork_en, paperwork_ur, is_ncp, allowed_district_ids, cover_thumb, status, seller_type, dealer_verified, published_at";
+  "paperwork_status, paperwork_en, paperwork_ur, is_ncp, allowed_district_ids, cover_thumb, status, seller_type, dealer_verified, published_at, promo_rank";
 
 export type ListingCardData = Pick<
   PublicListing,
   | "id" | "make_name" | "model_name" | "variant" | "year" | "mileage_km" | "price_pkr" | "negotiable"
   | "town_en" | "town_ur" | "paperwork_status" | "paperwork_en" | "paperwork_ur" | "is_ncp" | "allowed_district_ids"
-  | "cover_thumb" | "status" | "seller_type" | "dealer_verified" | "published_at"
+  | "cover_thumb" | "status" | "seller_type" | "dealer_verified" | "published_at" | "promo_rank"
 >;
 
 /** Newest live ads for the home page. */
@@ -62,6 +62,25 @@ export async function getLatestListings(limit = 12): Promise<ListingCardData[]> 
     .from("listings_public")
     .select(CARD_FIELDS)
     .eq("status", "live")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as unknown as ListingCardData[];
+}
+
+/** Ads with a running featured promotion, for the home page. */
+export async function getFeaturedListings(limit = 6): Promise<ListingCardData[]> {
+  "use cache";
+  cacheTag(TAGS.listings);
+  cacheLife("minutes");
+
+  const db = createSupabasePublic();
+  if (!db) return [];
+  const { data, error } = await db
+    .from("listings_public")
+    .select(CARD_FIELDS)
+    .eq("status", "live")
+    .eq("promo_rank", 2)
     .order("published_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
@@ -127,6 +146,8 @@ export async function searchListings(f: SearchFilters): Promise<{ items: Listing
 
   const [column, ascending] = SORT_COLUMNS[f.sort];
   const from = (f.page - 1) * PAGE_SIZE;
+  // Paid promotions float to the top of the default order (featured first, then top placement).
+  if (f.sort === "newest") q = q.order("promo_rank", { ascending: false });
   const { data, error, count } = await q
     .order(column, { ascending, nullsFirst: false })
     .order("id")

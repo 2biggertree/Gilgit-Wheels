@@ -13,6 +13,7 @@ export function ListingCard({
   warning,
   verifiedLabel,
   dealerLabel,
+  promoLabels,
 }: {
   listing: ListingCardData;
   locale: Locale;
@@ -24,12 +25,14 @@ export function ListingCard({
   verifiedLabel?: string;
   /** Marks ads posted by dealers. */
   dealerLabel?: string;
+  /** Gold "Featured" and quiet "Promoted" labels for paid promotions. */
+  promoLabels?: { featured: string; promoted: string };
 }) {
   return (
     <div className="relative">
     <Link
       href={`/${locale}/listing/${listing.id}`}
-      className="flex gap-3 overflow-hidden rounded-lg border border-stone-200 bg-white p-2 hover:border-brand/50"
+      className={`flex gap-3 overflow-hidden rounded-lg border bg-white p-2 hover:border-brand/50 ${listing.promo_rank === 2 && promoLabels ? "border-amber-400 ring-1 ring-amber-300" : "border-stone-200"}`}
     >
       <div className="relative w-32 shrink-0 self-start overflow-hidden rounded-md bg-stone-100 sm:w-40">
         {listing.cover_thumb ? (
@@ -63,6 +66,11 @@ export function ListingCard({
           {locale === "ur" ? listing.town_ur : listing.town_en}
           {listing.mileage_km != null && <> · <span className="ltr-nums">{formatKm(listing.mileage_km)}</span></>}
         </p>
+        {promoLabels && listing.promo_rank > 0 && (
+          <span className={`me-1 inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${listing.promo_rank === 2 ? "bg-amber-300 text-amber-950" : "bg-stone-200 text-stone-700"}`}>
+            {listing.promo_rank === 2 ? promoLabels.featured : promoLabels.promoted}
+          </span>
+        )}
         <StatusBadge listing={listing} locale={locale} />
         {listing.seller_type === "dealer" && dealerLabel && (
           <span className="ms-1 inline-block rounded bg-stone-200 px-1.5 py-0.5 text-xs font-semibold text-stone-700">{dealerLabel}</span>

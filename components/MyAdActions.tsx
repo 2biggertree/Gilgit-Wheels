@@ -53,7 +53,10 @@ export function MyAdActions({
           </button>
         )}
         {status === "live" && (
-          <Link href={`/${locale}/listing/${id}`} className={btn}>{t.view}</Link>
+          <>
+            <Link href={`/${locale}/listing/${id}`} className={btn}>{t.view}</Link>
+            <Link href={`/${locale}/my-ads/${id}/promote`} className={btn}>{t.promote}</Link>
+          </>
         )}
         {(status === "live" || status === "pending" || status === "expired") && (
           <>
