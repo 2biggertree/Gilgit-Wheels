@@ -24,7 +24,7 @@ type Row = {
 
 const SELECT =
   "id, ref_code, product_code, listing_id, amount_pkr, status, method, txn_id, proof_path, note, submitted_at, decided_at, " +
-  "profiles(full_name, email, whatsapp), dealers(name)";
+  "profiles!orders_user_id_fkey(full_name, email, whatsapp), dealers!orders_dealer_id_fkey(name)";
 
 const METHOD: Record<string, string> = { jazzcash: "JazzCash", easypaisa: "Easypaisa", bank: "Bank transfer" };
 const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";

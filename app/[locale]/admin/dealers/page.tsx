@@ -14,7 +14,7 @@ export default async function DealersPage({ searchParams }: PageProps<"/[locale]
   const [sp, locale, supabase, ref] = await Promise.all([searchParams, getLocale(), createSupabaseServer(), getReferenceData()]);
   const { data } = await supabase!
     .from("dealers")
-    .select("id, slug, name, verified, whatsapp, profiles(email)")
+    .select("id, slug, name, verified, whatsapp, profiles!dealers_owner_id_fkey(email)")
     .order("created_at", { ascending: false });
   const rows = (data ?? []) as unknown as Dealer[];
   const returnTo = `/${locale}/admin/dealers`;

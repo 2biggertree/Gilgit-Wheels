@@ -22,7 +22,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/[loca
   const [{ data: queue }, { data: running }] = await Promise.all([
     supabase!
       .from("service_requests")
-      .select("id, listing_id, created_at, orders(ref_code, profiles(full_name, whatsapp)), listings(year, variant, makes(name), models(name))")
+      .select("id, listing_id, created_at, orders(ref_code, profiles!orders_user_id_fkey(full_name, whatsapp)), listings(year, variant, makes(name), models(name))")
       .eq("status", "queued")
       .order("created_at"),
     supabase!.from("promotions").select("kind, starts_at, ends_at, paused_at, listing_id").gt("ends_at", new Date().toISOString()).order("ends_at"),

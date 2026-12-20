@@ -31,7 +31,7 @@ export type AdminListing = {
 
 export const LISTING_SELECT =
   "id, status, year, variant, price_pkr, description, chassis_no, paperwork_status, created_at, " +
-  "makes(name), models(name), towns(name_en), profiles(email, whatsapp, phone, banned), listing_photos(thumb_path, position)";
+  "makes(name), models(name), towns(name_en), profiles!listings_owner_id_fkey(email, whatsapp, phone, banned), listing_photos(thumb_path, position)";
 
 export const btn = "rounded-md px-3 py-1.5 text-sm font-semibold disabled:opacity-60";
 export const btnPrimary = `${btn} bg-brand text-white hover:bg-brand-dark`;
