@@ -45,6 +45,7 @@ async function List() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">{s.title}</h1>
+      <p className="text-sm text-stone-600">{s.alertNote}</p>
       {items.length === 0 ? (
         <p className="rounded-lg border border-stone-200 bg-white px-4 py-6 text-center text-stone-600">
           {s.empty}{" "}

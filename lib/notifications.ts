@@ -38,6 +38,7 @@ export function notificationText(
     reason: [reasonNames[str(d.code)], str(d.note)].filter(Boolean).join(" "),
     kind: kindNames[str(d.kind)] ?? str(d.kind),
     name: str(d.name),
+    count: typeof d.count === "number" ? String(d.count) : "",
   });
 }
 
@@ -55,6 +56,11 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
     case "ad_expiring":
     case "ad_expired":
       return `${base}/my-ads`;
+    case "search_alert": {
+      // The saved query is only ever URL parameters, so it can only lead to the search page.
+      const query = str(n.data.query).replace(/^\?/, "");
+      return `${base}/search${query ? `?${query}` : ""}`;
+    }
     case "promotion_ending":
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "payment_confirmed":

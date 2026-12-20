@@ -677,5 +677,49 @@ await expectOk('a private seller is not waived', null, `select public.ad_fee_wai
 await expectOk('older ads stay free', null, `select count(*)::int n from public.listings where fee_status = 'unpaid' and id <> '${fee1}' and owner_id <> '${X}'`, r => r[0].n === 0);
 await db.exec(`reset gw.test_unpaid`);
 
+// ---------------------------------------------------------------------------
+// Saved-search alerts
+// ---------------------------------------------------------------------------
+const Y = '00000000-0000-0000-0000-00000000001e';
+const Z = '00000000-0000-0000-0000-00000000001f';
+await db.exec(`insert into auth.users (id, phone) values ('${Y}','923005555551'),('${Z}','923005555552');
+               update public.profiles set whatsapp='+923001234501' where id = '${Z}'`);
+const savedRows = [
+  ['Toyota', 'make=toyota'], ['Honda', 'make=honda'], ['Cheap', 'priceMax=50'], ['Reversed', 'priceMin=100&priceMax=50'],
+  ['Prado words', 'q=prado'], ['Bike', 'type=bike'], ['Diesel Gilgit', 'fuel=diesel&town=gilgit&yearMin=2010'],
+];
+await expectOk('buyer saves several searches', Y, `insert into public.saved_searches (name, query) values ${savedRows.map(([n, q]) => `('${n}', '${q}')`).join(', ')}`);
+await db.query(`select public.alert_saved_searches()`); // drain alerts left over from earlier tests' searches
+const mine = async (who = Y) => (await db.query(`select data->>'name' n, (data->>'count')::int c, data->>'listing_id' l from public.notifications where user_id='${who}' and type='search_alert' order by data->>'name'`)).rows;
+const alertAd = (await expectOk('seller posts an ad', Z, ins(Z, 'custom_paid', gilgit, 'ALERT001'), r => r[0].status === 'pending'))[0].id;
+await db.query(`select public.alert_saved_searches()`);
+await expectOk('a pending ad alerts nobody', null, `select 1`, async () => (await mine()).length === 0);
+await expectOk('admin approves it', C, `update public.listings set status='live' where id='${alertAd}'`);
+await db.query(`select public.alert_saved_searches()`);
+await expectOk('the right searches matched (not Honda, not Cheap 76 lac, not Bike)', null, `select 1`, async () => {
+  const got = (await mine()).map((r) => r.n);
+  const ok = JSON.stringify(got) === JSON.stringify(['Diesel Gilgit', 'Prado words', 'Reversed', 'Toyota']);
+  if (!ok) console.log('   got', got);
+  return ok;
+});
+await expectOk('notification carries count and the ad', null, `select 1`, async () => (await mine()).every((r) => r.c === 1 && r.l === alertAd));
+await expectOk('the buyer reads their alerts', Y, `select count(*)::int n from public.notifications where type='search_alert'`, r => r[0].n === 4);
+await expectOk('other users do not see them', Z, `select count(*)::int n from public.notifications where type='search_alert'`, r => r[0].n === 0);
+await db.query(`select public.alert_saved_searches()`);
+await expectOk('running the job again repeats nothing', null, `select 1`, async () => (await mine()).length === 4);
+await db.exec(`insert into public.saved_searches (user_id, name, query) values ('${Z}', 'Mine', 'make=toyota')`);
+const alertAd2 = (await expectOk('a second matching ad', Z, ins(Z, 'custom_paid', gilgit, 'ALERT002'), r => r[0].status === 'pending'))[0].id;
+await expectOk('admin approves the second', C, `update public.listings set status='live' where id='${alertAd2}'`);
+await db.query(`select public.alert_saved_searches()`);
+await expectOk('a new alert for each matching search', null, `select 1`, async () => (await mine()).length === 8 && (await mine()).filter((r) => r.n === 'Toyota').every((r) => r.c === 1));
+await expectOk("the seller's own search stayed quiet about their own ads", null, `select 1`, async () => (await mine(Z)).length === 0);
+await db.exec(`update public.profiles set banned=true where id='${Y}'`);
+const alertAd3 = (await expectOk('a third ad', Z, ins(Z, 'custom_paid', gilgit, 'ALERT003'), r => r[0].status === 'pending'))[0].id;
+await expectOk('admin approves the third', C, `update public.listings set status='live' where id='${alertAd3}'`);
+await db.query(`select public.alert_saved_searches()`);
+await expectOk('no alert for the banned buyer', null, `select 1`, async () => (await mine()).length === 8);
+await expectErr('buyers cannot run the job', Y, `select public.alert_saved_searches()`, 'permission denied');
+await expectOk('url parameters read', null, `select public.search_param('a=1&q=land+cruiser%20x&b=2', 'q') q`, r => r[0].q === 'land cruiser x');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
