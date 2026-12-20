@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { resizePhoto, extFor, type Resized } from "@/lib/images";
 import { createListing, updateListing } from "@/lib/actions/listings";
+import { createAssistedListing } from "@/lib/actions/assisted";
+import { ClaimShare } from "@/components/admin/ClaimShare";
 import { fill, type Locale } from "@/lib/i18n";
 import {
   BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, MAX_PHOTOS, MIN_YEAR,
@@ -41,6 +43,8 @@ type Props = {
   errorsT: Dictionary["errors"];
   /** Fee bands for a new ad; null when this seller posts free (plan dealers, staff). */
   feeTiers?: FeeTier[] | null;
+  /** Staff posting for a seller (admin > Assisted listing). */
+  assisted?: boolean;
   /** Present when editing an existing ad. */
   edit?: { id: string; initial: ListingFields; requeueNote: string };
 };
@@ -108,7 +112,7 @@ async function runLimited<T>(items: T[], limit: number, fn: (item: T, i: number)
   );
 }
 
-export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId, reference, t, errorsT, feeTiers, edit }: Props) {
+export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId, reference, t, errorsT, feeTiers, assisted, edit }: Props) {
   const router = useRouter();
   const steps: Step[] = edit ? STEPS.filter((s) => s !== "photos") : [...STEPS];
   const [stepIndex, setStepIndex] = useState(0);
@@ -119,6 +123,9 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
   );
   const [missing, setMissing] = useState<Set<FieldKey>>(new Set());
   const [whatsapp, setWhatsapp] = useState(initialWhatsapp);
+  const [sellerName, setSellerName] = useState("");
+  const [nameMissing, setNameMissing] = useState(false);
+  const [claim, setClaim] = useState<{ id: string; token: string; name: string; phone: string } | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [processing, setProcessing] = useState(false);
   const [photoError, setPhotoError] = useState(false);
@@ -230,6 +237,10 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
       k === "whatsapp" ? false : String(form[k]).trim() === "",
     );
     if (s === "price" && !edit && !normalizePkMobile(whatsapp)) blank.push("whatsapp");
+    if (s === "price" && assisted) {
+      setNameMissing(!sellerName.trim());
+      if (!sellerName.trim()) blank.push("whatsapp");
+    }
     if (s === "price" && form.price_pkr && !(Number(form.price_pkr) > 0)) blank.push("price_pkr");
     setMissing(new Set(blank));
     return blank.length === 0;
@@ -298,6 +309,12 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     }
 
     setProgress(null);
+    if (assisted) {
+      const made = await createAssistedListing({ ...fields, whatsapp, sellerName, id, photos: refs.sort((a, b) => a.position - b.position) });
+      setBusy(false);
+      if (!made.ok) return showError(made.code);
+      return setClaim({ id: made.id, token: made.token, name: made.name, phone: made.phone });
+    }
     const res = await createListing({ ...fields, whatsapp, id, photos: refs.sort((a, b) => a.position - b.position) });
     setBusy(false);
     if (!res.ok) return showError(res.code);
@@ -307,6 +324,19 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
   }
 
   // ---------------------------------------------------------------- render
+
+  if (claim) {
+    return (
+      <div className="space-y-4 rounded-lg border border-brand/30 bg-brand-soft p-5 text-brand-dark">
+        <p className="font-semibold">{t.assisted.done}</p>
+        <ClaimShare locale={locale} listingId={claim.id} token={claim.token} name={claim.name} phone={claim.phone} t={t.assisted} />
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/${locale}/listing/${claim.id}`} className="rounded-lg border border-brand px-4 py-2 font-semibold">{t.viewAd}</Link>
+          <a href={`/${locale}/admin/assisted`} className="rounded-lg bg-brand px-4 py-2 font-semibold text-white">{t.assisted.another}</a>
+        </div>
+      </div>
+    );
+  }
 
   if (done) {
     const live = done.status === "live";
@@ -523,12 +553,20 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
             {status?.allowed_district_ids && <span className="block text-sm text-stone-500">{t.townLimited}</span>}
             {missingEl("town_id")}
           </label>
+          {assisted && (
+            <label className={field}>
+              {labelEl(t.assisted.sellerName)}
+              <input type="text" autoComplete="off" maxLength={80} value={sellerName}
+                onChange={(e) => { setSellerName(e.target.value); setNameMissing(false); }} className={`w-full rounded-lg border bg-white px-3 py-2.5 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30 ${nameMissing ? "border-red-500" : "border-stone-300"}`} />
+              {nameMissing && <span className="block text-sm text-red-600">{t.required}</span>}
+            </label>
+          )}
           {!edit && (
             <label className={field}>
-              {labelEl(t.fields.whatsapp)}
+              {labelEl(assisted ? t.assisted.sellerWhatsapp : t.fields.whatsapp)}
               <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="0300 1234567" value={whatsapp}
                 onChange={(e) => { setWhatsapp(e.target.value); clearMissing("whatsapp"); }} className={control("whatsapp")} />
-              <span className="block text-sm text-stone-500">{t.fields.whatsappHint}</span>
+              {!assisted && <span className="block text-sm text-stone-500">{t.fields.whatsappHint}</span>}
               {missingEl("whatsapp")}
             </label>
           )}

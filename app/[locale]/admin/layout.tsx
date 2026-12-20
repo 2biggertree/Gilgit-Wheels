@@ -19,6 +19,7 @@ const TABS = [
   ["/promotions", "Promotions", true],
   ["/settings", "Settings", true],
   ["/requests", "Requests", false],
+  ["/assisted", "Assisted listing", false],
   ["/chassis", "Flagged chassis", false],
   ["/log", "Log", true],
 ] as const;

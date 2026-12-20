@@ -788,5 +788,45 @@ await expectOk('refund cancels an open request', null, `select 1`, async () => {
   return (await db.query(`select status from public.check_requests where order_id='${again}'`)).rows[0].status === 'cancelled';
 });
 
+// ---------------------------------------------------------------------------
+// Assisted listing: staff post for a seller, the seller claims the ad
+// ---------------------------------------------------------------------------
+const SA = '00000000-0000-0000-0000-000000000023'; // seller who claims
+const SB = '00000000-0000-0000-0000-000000000024'; // someone else
+const MA = '00000000-0000-0000-0000-000000000025'; // moderator
+await db.exec(`insert into auth.users (id, phone) values ('${SA}','923007777771'),('${SB}','923007777772'),('${MA}','923007777773');
+               update public.profiles set role='moderator', whatsapp='+923001234503' where id='${MA}';
+               update public.profiles set whatsapp='+923007777771' where id='${SA}'`);
+const asAd = (await expectOk('staff post an ad for a seller (live, with the seller phone)', MA,
+  `insert into public.listings (owner_id, make_id, model_id, year, fuel, transmission, body_type, drive, price_pkr, town_id, paperwork_status, registration_area, chassis_no, status, posted_by, contact_phone)
+   values ('${MA}', ${toyota}, ${prado}, 2012, 'diesel', 'automatic', 'suv', '4wd', 6500000, ${gilgit}, 'custom_paid', 'gb', 'ASSIST001', 'live', '${MA}', '+923331234567') returning id, status`,
+  r => r[0].status === 'live'))[0].id;
+await expectOk('the public sees the seller phone, not the staff number', 'anon', `select contact_phone from public.listings_public where id='${asAd}'`, r => r[0].contact_phone === '+923331234567');
+await expectErr('only staff make claim links', SA, `select public.create_ad_claim('${asAd}', 'Ali', '+923331234567')`, 'FORBIDDEN');
+await expectErr('and only for ads posted by staff', MA, `select public.create_ad_claim('${chkAd}', 'Ali', '+923331234567')`, 'NOT_FOUND');
+const tok = (await expectOk('staff make a claim link', MA, `select public.create_ad_claim('${asAd}', 'Ali Khan', '+923331234567') t`, r => /^[0-9a-f]{64}$/.test(r[0].t)))[0].t;
+await expectOk('only the hash is stored', MA, `select count(*)::int n from public.ad_claims where token_hash = '${tok}'`, r => r[0].n === 0);
+await expectOk('staff can list claims', MA, `select count(*)::int n from public.ad_claims`, r => r[0].n === 1);
+await expectOk('a seller cannot list claims', SA, `select count(*)::int n from public.ad_claims`, r => r[0].n === 0);
+await expectErr('anon cannot claim', 'anon', `select public.claim_listing('${tok}')`, 'permission denied');
+await expectErr('a wrong token does nothing', SA, `select public.claim_listing('nope')`, 'CLAIM_INVALID');
+await expectOk('the claim page can read the title', SA, `select title from public.ad_claim_info('${tok}')`, r => r.length === 1 && r[0].title.includes('Land Cruiser') || r[0].title.length > 0);
+await expectOk('the seller claims the ad', SA, `select public.claim_listing('${tok}') id`, r => r[0].id === asAd);
+await expectOk('it is theirs and still live', null, `select owner_id, status, seller_type, posted_by from public.listings where id='${asAd}'`, r => r[0].owner_id === SA && r[0].status === 'live' && r[0].seller_type === 'private' && r[0].posted_by === MA);
+await expectOk('it stays public with the seller phone', 'anon', `select contact_phone from public.listings_public where id='${asAd}'`, r => r[0].contact_phone === '+923331234567');
+await expectErr('a claim link works once', SB, `select public.claim_listing('${tok}')`, 'CLAIM_INVALID');
+await expectErr('and cannot be made again after claiming', MA, `select public.create_ad_claim('${asAd}', 'x', null)`, 'ALREADY_CLAIMED');
+await expectOk('staff are told it was claimed', MA, `select 1 from public.notifications where type='assisted_claimed'`, r => r.length === 1);
+await expectOk('the seller can edit it (and an edit goes to review as usual)', SA, `update public.listings set price_pkr = 6400000 where id='${asAd}' returning status`, r => r[0].status === 'pending');
+await expectOk('the seller can save photos that sit in the staff folder', SA, `select public.set_listing_photos('${asAd}', '[{"path":"${MA}/${asAd}/0.webp","thumb_path":"${MA}/${asAd}/0_t.webp","width":800,"height":600}]'::jsonb)`);
+await expectErr('but not photos from someone else folder', SA, `select public.set_listing_photos('${asAd}', '[{"path":"${SB}/${asAd}/0.webp","thumb_path":"${SB}/${asAd}/0_t.webp","width":800,"height":600}]'::jsonb)`, 'INVALID');
+await expectOk('an expired link does not work', null, `select 1`, async () => {
+  const ad2 = (await as(MA, `insert into public.listings (owner_id, make_id, model_id, year, fuel, transmission, body_type, drive, price_pkr, town_id, paperwork_status, registration_area, chassis_no, status, posted_by)
+    values ('${MA}', ${toyota}, ${prado}, 2013, 'diesel', 'automatic', 'suv', '4wd', 6000000, ${gilgit}, 'custom_paid', 'gb', 'ASSIST002', 'live', '${MA}') returning id`)).rows[0].id;
+  const t2 = (await as(MA, `select public.create_ad_claim('${ad2}', null, null) t`)).rows[0].t;
+  await db.exec(`update public.ad_claims set expires_at = now() - interval '1 minute' where listing_id='${ad2}'`);
+  try { await as(SB, `select public.claim_listing('${t2}')`); return false; } catch (e) { return e.message.includes('CLAIM_INVALID'); }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
