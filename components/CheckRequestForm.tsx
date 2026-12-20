@@ -9,17 +9,18 @@ const input = "w-full rounded-lg border border-stone-300 bg-white px-3 py-3 outl
 
 /** Preferred date, a good time to call and a note; then on to the payment page. */
 export function CheckRequestForm({
-  listingId, kind, locale, min, max, t,
+  listingId, kind, locale, min, first, max, t,
 }: {
   listingId: string;
   kind: "inspection" | "paperwork";
   locale: string;
   min: string;
+  first: string;
   max: string;
   t: Dictionary["checks"];
 }) {
   const router = useRouter();
-  const [date, setDate] = useState(min);
+  const [date, setDate] = useState(first);
   const [time, setTime] = useState<"morning" | "afternoon" | "evening">("morning");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);

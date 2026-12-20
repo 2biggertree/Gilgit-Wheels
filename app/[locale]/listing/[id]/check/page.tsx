@@ -38,7 +38,8 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   ]);
   if (!ad || !product) notFound();
   const title = [ad.make_name, ad.model_name, ad.variant, ad.year].filter(Boolean).join(" ");
-  const now = new Date();
+  // Dates are Pakistan dates (UTC+5); the form opens on tomorrow.
+  const today = new Date(new Date().getTime() + 5 * 3_600_000);
   const c = t.checks;
 
   return (
@@ -50,7 +51,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
         <p className="font-semibold">{fill(c.price, { price: formatRupees(product.price_pkr) })}</p>
         {kind === "inspection" && <p className="text-sm text-stone-600">{c.sellerNote}</p>}
       </header>
-      <CheckRequestForm listingId={id} kind={kind} locale={locale} min={isoDay(now)} max={isoDay(new Date(now.getTime() + 30 * 86_400_000))} t={c} />
+      <CheckRequestForm listingId={id} kind={kind} locale={locale} min={isoDay(today)} first={isoDay(new Date(today.getTime() + 86_400_000))} max={isoDay(new Date(today.getTime() + 30 * 86_400_000))} t={c} />
       <Link href={`/${locale}/listing/${id}`} className="inline-block text-brand underline">{c.back}</Link>
     </div>
   );

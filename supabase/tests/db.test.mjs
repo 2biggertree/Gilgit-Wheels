@@ -736,7 +736,7 @@ await db.exec(`insert into auth.users (id, phone) values ('${S1}','923006666661'
                update public.profiles set role='moderator' where id='${MD}'`);
 const chkAd = (await expectOk('seller has a live ad', S1, ins(S1, 'custom_paid', gilgit, 'CHECK001'), r => r[0].status === 'pending'))[0].id;
 await expectOk('it is not public yet', null, `select count(*)::int n from public.listings_public where id='${chkAd}'`, r => r[0].n === 0);
-const date = (d) => `current_date + ${d}`;
+const date = (d) => `(now() at time zone 'Asia/Karachi')::date + ${d}`;
 await expectErr('cannot ask about an ad that is not live', B1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'morning')`, 'NOT_FOUND');
 await expectOk('admin approves the ad', C, `update public.listings set status='live' where id='${chkAd}'`);
 await expectErr('anon cannot ask', 'anon', `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'morning')`, 'permission denied');
@@ -749,7 +749,7 @@ await expectErr('checks cannot be ordered the ordinary way', S1, `select public.
 const insp = (await expectOk('buyer asks for an inspection', B1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'afternoon', 'Please check the engine') id`, r => !!r[0].id))[0].id;
 await expectOk('the order is Rs 3,000', null, `select amount_pkr, product_code from public.orders where id='${insp}'`, r => r[0].amount_pkr === 3000 && r[0].product_code === 'check_inspection');
 await expectOk('asking again reuses the order', B1, `select public.request_check('${chkAd}', 'inspection', ${date(5)}, 'evening') id`, r => r[0].id === insp);
-await expectOk('details were updated', B1, `select preferred_date = current_date + 5 as d, contact_time from public.check_requests where order_id='${insp}'`, r => r[0].d === true && r[0].contact_time === 'evening');
+await expectOk('details were updated', B1, `select preferred_date = (now() at time zone 'Asia/Karachi')::date + 5 as d, contact_time from public.check_requests where order_id='${insp}'`, r => r[0].d === true && r[0].contact_time === 'evening');
 const pap = (await expectOk('and a paperwork check', B1, `select public.request_check('${chkAd}', 'paperwork', ${date(2)}, 'morning') id`, r => !!r[0].id))[0].id;
 await expectOk('paperwork is Rs 1,500', null, `select amount_pkr from public.orders where id='${pap}'`, r => r[0].amount_pkr === 1500);
 await expectOk('requests wait for payment', null, `select count(*)::int n from public.check_requests where status='awaiting_payment'`, r => r[0].n === 2);
