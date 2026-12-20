@@ -67,6 +67,8 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
     case "check_assigned":
     case "check_done":
       return `${base}/account/requests`;
+    case "assisted_claimed":
+      return id ? `${base}/listing/${id}` : `${base}/my-ads`;
     case "instagram_posted":
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "promotion_ending":
