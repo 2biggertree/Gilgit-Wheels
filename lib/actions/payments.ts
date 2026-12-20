@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
-import { PAYMENT_METHODS } from "@/lib/plans";
 
 export type PayErrorCode =
   | "NOT_SIGNED_IN" | "NO_DEALER" | "BANNED" | "TOO_MANY_ORDERS" | "INVALID"
@@ -26,7 +25,7 @@ export async function createOrder(productCode: string, listingId?: string): Prom
 
 const payment = z.object({
   orderId: z.string().uuid(),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.string().trim().min(1).max(40),
   txnId: z.string().trim().min(4).max(40),
   proofPath: z.string().max(200).nullable(),
 });

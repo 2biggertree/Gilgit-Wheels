@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { submitPayment } from "@/lib/actions/payments";
 import { extFor, resizePhoto } from "@/lib/images";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
-import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/plans";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 const input = "w-full rounded-lg border border-stone-300 bg-white px-3 py-3 outline-none focus:border-brand focus:ring-2 focus:ring-brand/30";
@@ -17,13 +16,13 @@ export function PaymentForm({
   orderId: string;
   userId: string;
   t: Dictionary["pay"];
-  methods: PaymentMethod[];
-  initialMethod?: PaymentMethod | null;
+  methods: string[];
+  initialMethod?: string | null;
   initialTxn?: string | null;
 }) {
   const router = useRouter();
-  const options = methods.length ? methods : [...PAYMENT_METHODS];
-  const [method, setMethod] = useState<PaymentMethod>(initialMethod && options.includes(initialMethod) ? initialMethod : options[0]);
+  const options = methods;
+  const [method, setMethod] = useState<string>(initialMethod && options.includes(initialMethod) ? initialMethod : options[0]);
   const [txn, setTxn] = useState(initialTxn ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +58,7 @@ export function PaymentForm({
     <form onSubmit={submit} className="space-y-4" noValidate>
       <fieldset className="space-y-2">
         <legend className="font-medium">{t.method}</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {options.map((m) => (
             <label
               key={m}
@@ -68,7 +67,7 @@ export function PaymentForm({
               }`}
             >
               <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
-              {t.methods[m]}
+              {m}
             </label>
           ))}
         </div>

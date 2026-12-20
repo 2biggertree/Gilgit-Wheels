@@ -217,7 +217,7 @@ const hDealer = (await db.query(`select id from public.dealers where owner_id='$
 const limitOf = (who) => `select public.owner_ad_limit('${who}') n`;
 const newOrder = async (who, product = 'plan_basic') =>
   (await expectOk('create ' + product + ' order', who, `select public.create_order('${product}') id`, r => r[0].id))?.[0]?.id;
-const pay = (id, txn = 'TXN123456', proof = 'null') => `select public.submit_payment('${id}', 'jazzcash', '${txn}', ${proof})`;
+const pay = (id, txn = 'TXN123456', proof = 'null', method = 'jazzcash') => `select public.submit_payment('${id}', '${method}', '${txn}', ${proof})`;
 const payConfirm = async (id) => {
   await expectOk('submit payment', H, pay(id));
   await expectOk('admin confirms', C, `select public.confirm_order('${id}')`);
@@ -242,6 +242,8 @@ await expectOk('buyer cannot edit an order', H, `update public.orders set status
 await expectOk('...it had no effect', H, `select status, amount_pkr from public.orders where id='${o1}'`, r => r[0].status === 'awaiting_payment' && r[0].amount_pkr === 2000);
 await expectOk('orders are private to their owner', G, `select count(*)::int n from public.orders`, r => r[0].n === 0);
 await expectErr('transaction id is required', H, pay(o1, 'x'), 'INVALID');
+await expectErr('account name is required', H, pay(o1, 'TXN123456', 'null', ' '), 'INVALID');
+await expectErr('account name has a limit', H, pay(o1, 'TXN123456', 'null', 'x'.repeat(41)), 'INVALID');
 await expectErr('screenshot must be in own folder', H, pay(o1, 'TXN123456', `'${G}/${o1}/proof.webp'`), 'INVALID');
 await expectErr('confirming an unpaid order is refused', C, `select public.confirm_order('${o1}')`, 'ORDER_STATE');
 await expectOk('payment submitted with screenshot', H, pay(o1, 'TXN123456', `'${H}/${o1}/proof.webp'`));
