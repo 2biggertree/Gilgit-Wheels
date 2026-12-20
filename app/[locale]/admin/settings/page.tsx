@@ -1,4 +1,5 @@
 import { getLocale } from "../../dictionaries";
+import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { saveProduct, saveSettings } from "@/lib/actions/admin";
 import { ErrorNote, btnPrimary } from "@/components/admin/parts";
@@ -17,6 +18,7 @@ function Field({ label, name, value, type = "text", hint }: { label: string; nam
 }
 
 export default async function SettingsPage({ searchParams }: PageProps<"/[locale]/admin/settings">) {
+  await requireAdmin();
   const [sp, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
   const [{ data: settings }, { data: products }] = await Promise.all([
     supabase!.from("settings").select("key, value"),

@@ -1,4 +1,5 @@
 import { getLocale } from "../../dictionaries";
+import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { markServiceDone } from "@/lib/actions/admin";
 import { ActionButton, ErrorNote, btnPrimary } from "@/components/admin/parts";
@@ -16,6 +17,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "
 const adName = (l: Request["listings"]) => (l ? [l.makes?.name, l.models?.name, l.variant, l.year].filter(Boolean).join(" ") : "ad");
 
 export default async function PromotionsPage({ searchParams }: PageProps<"/[locale]/admin/promotions">) {
+  await requireAdmin();
   const [sp, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
   const [{ data: queue }, { data: running }] = await Promise.all([
     supabase!

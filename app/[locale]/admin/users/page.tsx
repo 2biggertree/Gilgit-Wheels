@@ -1,12 +1,13 @@
 import { getLocale } from "../../dictionaries";
 import { createSupabaseServer } from "@/lib/supabase/server";
-import { setBanned } from "@/lib/actions/admin";
+import { setBanned, setModerator } from "@/lib/actions/admin";
+import { getStaffRole } from "@/lib/staff";
 import { ActionButton, ErrorNote, btnDanger, btnPlain } from "@/components/admin/parts";
 
 type User = { id: string; full_name: string | null; towns: { name_en: string } | null; email: string | null; phone: string | null; whatsapp: string | null; role: string; banned: boolean; created_at: string };
 
 export default async function UsersPage({ searchParams }: PageProps<"/[locale]/admin/users">) {
-  const [sp, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
+  const [sp, locale, supabase, role] = await Promise.all([searchParams, getLocale(), createSupabaseServer(), getStaffRole()]);
   const { data } = await supabase!
     .from("profiles")
     .select("id, full_name, towns(name_en), email, phone, whatsapp, role, banned, created_at")
@@ -34,11 +35,18 @@ export default async function UsersPage({ searchParams }: PageProps<"/[locale]/a
                 {u.role}{u.banned ? " · BANNED" : ""}{u.whatsapp ? ` · ${u.whatsapp}` : ""} · {new Date(u.created_at).toLocaleDateString("en-PK")}
               </p>
             </div>
-            {u.role !== "admin" && (
+            <div className="flex shrink-0 flex-col gap-1">
+            {role === "admin" && (u.role === "user" || u.role === "dealer" || u.role === "moderator") && (
+              <ActionButton action={setModerator} fields={{ id: u.id, moderator: String(u.role !== "moderator") }} returnTo={returnTo} className={btnPlain}>
+                {u.role === "moderator" ? "Remove moderator" : "Make moderator"}
+              </ActionButton>
+            )}
+            {u.role !== "admin" && !(role === "moderator" && u.role === "moderator") && (
               <ActionButton action={setBanned} fields={{ id: u.id, banned: String(!u.banned) }} returnTo={returnTo} className={u.banned ? btnPlain : btnDanger}>
                 {u.banned ? "Unban" : "Ban"}
               </ActionButton>
             )}
+            </div>
           </li>
         ))}
       </ul>

@@ -519,5 +519,57 @@ await expectOk('old notifications are cleared', null, `select count(*)::int n fr
 await db.exec(`delete from public.promotions where listing_id in ('${nAd}','${nAd2}'); delete from public.orders where user_id='${N}'; delete from public.listings where owner_id in ('${N}'); delete from auth.users where id in ('${N}','${Q}')`);
 await expectOk('deleting a user removes their notifications', null, `select count(*)::int n from public.notifications where user_id in ('${N}','${Q}')`, r => r[0].n === 0);
 
+// ---------------------------------------------------------------------------
+// Moderator role
+// ---------------------------------------------------------------------------
+const MOD = '00000000-0000-0000-0000-000000000017';
+const R = '00000000-0000-0000-0000-000000000018';
+const T = '00000000-0000-0000-0000-000000000019';
+await db.exec(`insert into auth.users (id, email) values ('${MOD}', 'mod@x.com'), ('${R}', 'r@x.com'), ('${T}', 't@x.com');
+  update public.profiles set whatsapp='+923001230018' where id='${R}';`);
+await expectOk('admin makes a moderator', C, `update public.profiles set role='moderator' where id='${MOD}' returning role`, r => r[0].role === 'moderator');
+await expectOk('the role change is logged', null, `select count(*)::int n from public.admin_log where action='change_role' and target_id='${MOD}'`, r => r[0].n === 1);
+const rAd = (await expectOk('seller posts an ad', R, ins(R, 'custom_paid', gilgit, 'MODAD01'), r => r[0].status === 'pending'))[0].id;
+const rAd2 = (await expectOk('and another', R, ins(R, 'custom_paid', gilgit, 'MODAD02'), r => r.length === 1))[0].id;
+
+await expectOk('moderator sees pending ads', MOD, `select count(*)::int n from public.listings where status='pending'`, r => r[0].n >= 2);
+await expectOk('moderator sees users', MOD, `select count(*)::int n from public.profiles`, r => r[0].n >= 5);
+await expectOk('moderator approves an ad', MOD, `update public.listings set status='live' where id='${rAd}' returning status`, r => r[0].status === 'live');
+await expectOk('the approval is logged with the moderator', null, `select admin_id from public.admin_log where action='listing_live' and target_id='${rAd}'`, r => r.length === 1 && r[0].admin_id === MOD);
+await expectOk('seller is told', R, `select count(*)::int n from public.notifications where type='ad_approved' and (data->>'listing_id') = '${rAd}'`, r => r[0].n === 1);
+await expectOk('moderator hides an ad', MOD, `update public.listings set status='hidden' where id='${rAd2}' returning status`, r => r[0].status === 'hidden');
+await expectOk('moderator cannot delete rows', MOD, `delete from public.listings where id='${rAd2}' returning id`, r => r.length === 0);
+
+await expectOk('a report comes in', 'anon', `insert into public.reports (listing_id, reason, ip_hash) values ('${rAd}', 'scam', 'modtest')`, () => true);
+const rep = (await expectOk('moderator sees reports', MOD, `select id from public.reports where listing_id='${rAd}'`, r => r.length === 1))[0].id;
+await expectOk('moderator resolves a report', MOD, `update public.reports set status='dismissed' where id='${rep}' returning status`, r => r[0].status === 'dismissed');
+await expectOk('moderator flags a chassis number', MOD, `insert into public.flagged_chassis (chassis_no, note) values ('STOLEN9999', 'x') returning chassis_no`, r => r.length === 1);
+
+await expectOk('moderator bans an ordinary user', MOD, `update public.profiles set banned=true where id='${T}' returning banned`, r => r[0].banned === true);
+await expectOk('the ban is logged with the moderator', null, `select admin_id from public.admin_log where action='ban_user' and target_id='${T}'`, r => r.length === 1 && r[0].admin_id === MOD);
+await expectOk('moderator unbans', MOD, `update public.profiles set banned=false where id='${T}' returning banned`, r => r[0].banned === false);
+await expectOk('moderator cannot ban an admin', MOD, `update public.profiles set banned=true where id='${C}' returning banned`, r => r[0].banned === false);
+await expectOk('moderator cannot promote someone', MOD, `update public.profiles set role='admin' where id='${T}' returning role`, r => r[0].role === 'user');
+await expectOk('moderator cannot promote themselves', MOD, `update public.profiles set role='admin' where id='${MOD}' returning role`, r => r[0].role === 'moderator');
+await expectOk('moderator cannot change contact details', MOD, `update public.profiles set email='hijack@x.com' where id='${T}' returning email`, r => r[0].email === 't@x.com');
+
+// What stays with admins
+await expectOk('moderator cannot read orders', MOD, `select count(*)::int n from public.orders`, r => r[0].n === 0);
+await expectOk('moderator cannot change prices', MOD, `update public.products set price_pkr = 1 returning code`, r => r.length === 0);
+await expectOk('moderator cannot change settings', MOD, `update public.settings set value = '99' where key='free_ad_limit' returning key`, r => r.length === 0);
+await expectOk('moderator cannot read the audit log', MOD, `select count(*)::int n from public.admin_log`, r => r[0].n === 0);
+await expectOk('moderator cannot verify a dealer', MOD, `update public.dealers set verified = true returning id`, r => r.length === 0);
+await expectErr('moderator cannot confirm payments', MOD, `select public.confirm_order('${t1}')`, 'FORBIDDEN');
+await expectErr('moderator cannot mark Instagram posts', MOD, `select public.mark_service_done('${q[0].id}')`, 'FORBIDDEN');
+await expectOk('admin still sees the audit log', C, `select count(*)::int n from public.admin_log where admin_id='${MOD}'`, r => r[0].n >= 4);
+
+// Ordinary users gain nothing
+await expectOk('a normal user cannot read reports', T, `select count(*)::int n from public.reports`, r => r[0].n === 0);
+await expectOk('a normal user cannot read others', T, `select count(*)::int n from public.profiles`, r => r[0].n === 1);
+await expectOk('a normal user cannot make themselves a moderator', T, `update public.profiles set role='moderator' where id='${T}' returning role`, r => r[0].role === 'user');
+await expectOk('a banned moderator loses the powers', null, `update public.profiles set banned=true where id='${MOD}'`, () => true);
+await expectOk('(cannot see pending ads any more)', MOD, `select count(*)::int n from public.listings where status='pending'`, r => r[0].n === 0);
+await expectOk('admin removes the role', C, `update public.profiles set role='user', banned=false where id='${MOD}' returning role`, r => r[0].role === 'user');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
