@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_ACCOUNTS } from "@/lib/plans";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -246,11 +247,16 @@ export async function saveSettings(form: FormData) {
   const free = z.coerce.number().int().min(1).max(100).safeParse(form.get("free_ad_limit"));
   const hours = z.coerce.number().int().min(1).max(720).safeParse(form.get("order_expiry_hours"));
   if (!free.success || !hours.success) back(form, "Check the free ad limit and the order deadline.");
-  const accounts = {
-    jazzcash: { title: clean(form, "jc_title"), number: clean(form, "jc_number") },
-    easypaisa: { title: clean(form, "ep_title"), number: clean(form, "ep_number") },
-    bank: { bank: clean(form, "bank_bank"), title: clean(form, "bank_title"), number: clean(form, "bank_number") },
-  };
+  const accounts: { name: string; title: string; number: string }[] = [];
+  for (let i = 0; i < MAX_ACCOUNTS; i++) {
+    const name = clean(form, `acc_name_${i}`);
+    const number = clean(form, `acc_number_${i}`);
+    if (!name && !number) continue;
+    if (!name || !number) back(form, "Each account needs both a name (for example NayaPay) and a number.");
+    if (name.length > 40 || number.length > 60) back(form, "An account name or number is too long.");
+    if (accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) back(form, `Two accounts are called ${name}. Give them different names.`);
+    accounts.push({ name, title: clean(form, `acc_title_${i}`), number });
+  }
   const { error } = await supabase.from("settings").upsert([
     { key: "free_ad_limit", value: free.data },
     { key: "order_expiry_hours", value: hours.data },

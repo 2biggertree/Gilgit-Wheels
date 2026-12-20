@@ -1,3 +1,4 @@
+import { methodLabel } from "@/lib/plans";
 import { getLocale } from "../../dictionaries";
 import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -26,7 +27,6 @@ const SELECT =
   "id, ref_code, product_code, listing_id, amount_pkr, status, method, txn_id, proof_path, note, submitted_at, decided_at, " +
   "profiles!orders_user_id_fkey(full_name, email, whatsapp), dealers!orders_dealer_id_fkey(name)";
 
-const METHOD: Record<string, string> = { jazzcash: "JazzCash", easypaisa: "Easypaisa", bank: "Bank transfer" };
 const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
 
@@ -75,7 +75,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/[locale
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
               <dt className="text-stone-500">Reference</dt><dd className="font-mono font-semibold" dir="ltr">{o.ref_code}</dd>
-              <dt className="text-stone-500">Method</dt><dd>{o.method ? METHOD[o.method] : ""}</dd>
+              <dt className="text-stone-500">Method</dt><dd>{o.method ? methodLabel(o.method) : ""}</dd>
               <dt className="text-stone-500">Transaction ID</dt><dd className="font-mono" dir="ltr">{o.txn_id}</dd>
               <dt className="text-stone-500">Sent</dt><dd>{when(o.submitted_at)}</dd>
             </dl>

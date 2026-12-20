@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { saveProduct, saveSettings } from "@/lib/actions/admin";
 import { ErrorNote, btnPrimary } from "@/components/admin/parts";
-import { parseAccounts } from "@/lib/plans";
+import { MAX_ACCOUNTS, parseAccounts } from "@/lib/plans";
 
 const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 
@@ -26,6 +26,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[locale
   ]);
   const get = (key: string) => settings?.find((s) => s.key === key)?.value;
   const accounts = parseAccounts(get("payment_accounts"));
+  const slots = [...accounts, ...Array.from({ length: 2 }, () => ({ name: "", title: "", number: "" }))].slice(0, MAX_ACCOUNTS);
   const returnTo = `/${locale}/admin/settings`;
 
   return (
@@ -35,16 +36,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[locale
       <form action={saveSettings} className="space-y-4 rounded-lg border border-stone-200 bg-white p-4">
         <input type="hidden" name="returnTo" value={returnTo} />
         <h2 className="font-semibold">Where buyers send the money</h2>
-        <p className="text-sm text-stone-500">Shown on the payment page. Leave a method empty to hide it.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="JazzCash account title" name="jc_title" value={accounts.jazzcash.title} />
-          <Field label="JazzCash number" name="jc_number" value={accounts.jazzcash.number} />
-          <Field label="Easypaisa account title" name="ep_title" value={accounts.easypaisa.title} />
-          <Field label="Easypaisa number" name="ep_number" value={accounts.easypaisa.number} />
-          <Field label="Bank name" name="bank_bank" value={accounts.bank.bank} />
-          <Field label="Bank account title" name="bank_title" value={accounts.bank.title} />
-          <Field label="Bank account number or IBAN" name="bank_number" value={accounts.bank.number} />
-        </div>
+        <p className="text-sm text-stone-500">
+          Shown on the payment page, in this order. Name is what the buyer sees (JazzCash, NayaPay, Habib Metro). To remove an account, clear its name and number. Empty rows below are for new accounts; save to get more rows.
+        </p>
+        {slots.map((a, i) => (
+          <fieldset key={i} className="grid gap-3 rounded-lg border border-stone-200 p-3 sm:grid-cols-3">
+            <legend className="px-1 text-sm font-medium text-stone-500">{a.number ? `Account ${i + 1}` : "New account"}</legend>
+            <Field label="Name" name={`acc_name_${i}`} value={a.name} />
+            <Field label="Account title" name={`acc_title_${i}`} value={a.title} />
+            <Field label="Number or IBAN" name={`acc_number_${i}`} value={a.number} />
+          </fieldset>
+        ))}
         <h2 className="pt-2 font-semibold">Limits</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Free active ads per seller" name="free_ad_limit" type="number" value={Number(get("free_ad_limit") ?? 3)} hint="Also the limit for a dealer without a plan." />

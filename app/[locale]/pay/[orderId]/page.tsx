@@ -8,7 +8,7 @@ import { LoginPrompt } from "@/components/LoginPrompt";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { PaymentForm } from "@/components/PaymentForm";
 import { fill } from "@/lib/i18n";
-import { formatDate, orderState, parseAccounts, productName, type Order, type PaymentMethod, type Product } from "@/lib/plans";
+import { formatDate, orderState, methodLabel, parseAccounts, productName, type Order, type Product } from "@/lib/plans";
 import { formatRupees } from "@/lib/format";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -50,7 +50,6 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
   const p = t.pay;
   const state = orderState(order);
   const accounts = parseAccounts(setting?.value);
-  const methods = (["jazzcash", "easypaisa", "bank"] as const).filter((m) => accounts[m].number);
   const payable = state === "awaiting_payment" || state === "rejected";
 
   return (
@@ -96,21 +95,20 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
         <>
           <section className="space-y-3 rounded-lg border border-stone-200 bg-white p-4">
             <h2 className="font-semibold">{p.sendTo}</h2>
-            {methods.length === 0 ? (
+            {accounts.length === 0 ? (
               <p className="text-sm text-stone-600">{p.notSet}</p>
             ) : (
-              methods.map((m) => (
-                <div key={m} className="space-y-0.5 border-t border-stone-100 pt-2 first:border-0 first:pt-0">
-                  <p className="font-medium">{p.methods[m]}</p>
-                  {m === "bank" && accounts.bank.bank && <p className="text-sm">{p.bank}: <span dir="auto">{accounts.bank.bank}</span></p>}
-                  {accounts[m].title && <p className="text-sm">{p.accountTitle}: <span dir="auto">{accounts[m].title}</span></p>}
-                  <p className="text-sm">{p.number}: <span className="font-mono font-semibold" dir="ltr">{accounts[m].number}</span></p>
+              accounts.map((a) => (
+                <div key={a.name} className="space-y-0.5 border-t border-stone-100 pt-2 first:border-0 first:pt-0">
+                  <p className="font-medium" dir="auto">{a.name}</p>
+                  {a.title && <p className="text-sm">{p.accountTitle}: <span dir="auto">{a.title}</span></p>}
+                  <p className="text-sm">{p.number}: <span className="font-mono font-semibold" dir="ltr">{a.number}</span></p>
                 </div>
               ))
             )}
           </section>
-          {methods.length > 0 && (
-            <PaymentForm orderId={order.id} userId={user.id} t={p} methods={methods as PaymentMethod[]} initialMethod={order.method} initialTxn={order.txn_id} />
+          {accounts.length > 0 && (
+            <PaymentForm orderId={order.id} userId={user.id} t={p} methods={accounts.map((a) => a.name)} initialMethod={order.method} initialTxn={order.txn_id} />
           )}
         </>
       )}
@@ -120,11 +118,11 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
   );
 }
 
-function YourDetails({ order, t }: { order: Order; t: { yourDetails: string; methods: Record<string, string>; txn: string } }) {
+function YourDetails({ order, t }: { order: Order; t: { yourDetails: string; txn: string } }) {
   return (
     <section className="space-y-1 rounded-lg border border-stone-200 bg-white p-4 text-sm">
       <h2 className="font-semibold">{t.yourDetails}</h2>
-      {order.method && <p>{t.methods[order.method]}</p>}
+      {order.method && <p dir="auto">{methodLabel(order.method)}</p>}
       <p>{t.txn}: <span className="font-mono" dir="ltr">{order.txn_id}</span></p>
     </section>
   );
