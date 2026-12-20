@@ -14,6 +14,12 @@ export function formatPrice(pkr: number, locale: Locale) {
   return `Rs ${pkr.toLocaleString("en-PK")}`;
 }
 
+/** A price range: 7_000_000, 8_000_000 -> "70–80 lac" (a range that crosses into crore names both ends). */
+export function formatRange(low: number, high: number, locale: Locale) {
+  if (low >= LAC && high < CRORE) return `${trim(low / LAC)}–${trim(high / LAC)} ${locale === "ur" ? "لاکھ" : "lac"}`;
+  return `${formatPrice(low, locale)} – ${formatPrice(high, locale)}`;
+}
+
 /** Full rupee figure in Pakistani grouping: 7,600,000 -> "Rs 76,00,000". */
 export function formatRupees(pkr: number) {
   return `Rs ${pkr.toLocaleString("en-IN")}`;

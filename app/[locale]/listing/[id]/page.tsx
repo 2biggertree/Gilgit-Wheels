@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "../../dictionaries";
-import { getPublicListing } from "@/lib/data";
-import { carTitle, formatKm, formatPrice, formatRupees, photoUrl } from "@/lib/format";
+import { getPriceGuide, getPublicListing } from "@/lib/data";
+import { carTitle, formatKm, formatPrice, formatRange, formatRupees, photoUrl } from "@/lib/format";
 import { BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, label } from "@/lib/options";
 import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
@@ -51,6 +51,7 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
   const [data, locale, t] = await Promise.all([getPublicListing(id), getLocale(), getDictionary()]);
   if (!data) notFound();
   const { listing: l, photos } = data;
+  const guide = (await getPriceGuide(l.model_id, l.year)).find((g) => g.ncp === l.is_ncp);
   const tl = t.listing;
   const title = carTitle(l);
   const price = formatPrice(l.price_pkr, locale);
@@ -114,6 +115,13 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
         <p className="mt-1">{locale === "ur" ? l.drive_note_ur : l.drive_note_en}</p>
         {l.is_ncp && <p className="mt-2 text-sm">{tl.ncpWarning}</p>}
       </section>
+
+      {guide && (
+        <section className="rounded-lg border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-brand-dark">
+          <p className="font-semibold">{fill(t.priceGuide.box, { range: formatRange(guide.low, guide.high, locale) })}</p>
+          <p className="text-xs">{fill(l.is_ncp ? t.priceGuide.basisNcp : t.priceGuide.basis, { n: String(guide.n) })} <Link href={`/${locale}/price-guide?make=${l.make_slug}&model=${l.model_slug}&year=${l.year}`} className="underline">{t.priceGuide.more}</Link></p>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-2 font-semibold">{tl.specs}</h2>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizePkMobile, formatPkMobile } from "./phone";
-import { formatPrice, formatRupees, lacToPkr } from "./format";
+import { formatPrice, formatRange, formatRupees, lacToPkr } from "./format";
 import { withLocale, fill } from "./i18n";
 import { listingFields, newListing, toErrorCode } from "./validation";
 import { whatsappLink } from "./whatsapp";
@@ -101,5 +101,14 @@ describe("whatsapp", () => {
     expect(whatsappLink("+923001234567", "Prado 2015 – 76 lac?")).toBe(
       "https://wa.me/923001234567?text=Prado%202015%20%E2%80%93%2076%20lac%3F",
     );
+  });
+});
+
+describe("formatRange", () => {
+  it("writes a lac range and names both ends across crore", () => {
+    expect(formatRange(7_000_000, 8_000_000, "en")).toBe("70–80 lac");
+    expect(formatRange(6_500_000, 8_250_000, "en")).toBe("65–82.5 lac");
+    expect(formatRange(9_000_000, 12_000_000, "en")).toBe("90 lac – 1.2 crore");
+    expect(formatRange(7_000_000, 8_000_000, "ur")).toBe("70–80 لاکھ");
   });
 });
