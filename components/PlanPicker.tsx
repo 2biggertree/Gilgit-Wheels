@@ -8,10 +8,12 @@ import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 /** Creates (or reopens) the order for a plan and goes to its payment page. */
 export function PlanPicker({
-  locale, productCode, label, errors, primary,
+  locale, productCode, listingId, label, errors, primary,
 }: {
   locale: Locale;
   productCode: string;
+  /** For promotions: the ad being promoted. */
+  listingId?: string;
   label: string;
   errors: Dictionary["pay"]["errors"];
   primary: boolean;
@@ -23,7 +25,7 @@ export function PlanPicker({
   function pick() {
     setError(null);
     start(async () => {
-      const res = await createOrder(productCode);
+      const res = await createOrder(productCode, listingId);
       if (!res.ok) return setError(errors[res.code]);
       router.push(`/${locale}/pay/${res.id}`);
     });

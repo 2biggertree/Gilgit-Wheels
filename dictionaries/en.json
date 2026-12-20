@@ -26,7 +26,8 @@
       "whatsappBody": "Message the seller directly. No middleman.",
       "localTitle": "Local towns",
       "localBody": "See exactly which town the car is in."
-    }
+    },
+    "featured": "Featured ads"
   },
   "login": {
     "title": "Log in or create an account",
@@ -191,7 +192,9 @@
     "latest": "Latest ads",
     "noPhoto": "No photo",
     "enlarge": "View full screen",
-    "close": "Close"
+    "close": "Close",
+    "featured": "Featured",
+    "promoted": "Promoted"
   },
   "myAds": {
     "title": "My ads",
@@ -216,7 +219,8 @@
     "renewing": "Renewing…",
     "expiredNote": "This ad ran its 60 days and is no longer shown. Renew it to put it back live, free.",
     "expiresToday": "Expires today. Renew to keep it live.",
-    "expiresIn": "Expires in {n} days. Renew to keep it live."
+    "expiresIn": "Expires in {n} days. Renew to keep it live.",
+    "promote": "Promote"
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",
@@ -489,7 +493,9 @@
       "NOT_FOUND": "Order not found.",
       "UPLOAD": "The screenshot could not be uploaded. Check your connection and try again.",
       "GENERIC": "Something went wrong. Please try again."
-    }
+    },
+    "ad": "Ad",
+    "backToAds": "Back to My ads"
   },
   "payments": {
     "title": "My payments",
@@ -528,5 +534,30 @@
         "GENERIC": "Something went wrong. Please try again."
       }
     }
+  },
+  "promote": {
+    "title": "Promote this ad",
+    "intro": "Reach more buyers. You pay by JazzCash, Easypaisa or bank transfer and we start it as soon as we confirm your payment.",
+    "forDays": "{n} days",
+    "pay": "Pay Rs {price}",
+    "runningUntil": "Running until {date}",
+    "pausedNote": "Paused while the ad is not live. The days left are kept.",
+    "queuedNote": "Queued. We post it within 3 days.",
+    "products": {
+      "promo_top": {
+        "name": "Top placement",
+        "body": "Your ad shows above normal ads in matching search results for 7 days. Buying again adds 7 more days."
+      },
+      "promo_featured": {
+        "name": "Featured ad",
+        "body": "Your ad appears in the featured row on the home page and at the top of search results, with a gold label, for 7 days."
+      },
+      "service_instagram": {
+        "name": "Instagram post",
+        "body": "We post your car on the GilgitWheels Instagram (post and story) within 3 days, with a link back to your ad."
+      }
+    },
+    "notLive": "Only live or waiting ads can be promoted.",
+    "back": "Back to My ads"
   }
 }

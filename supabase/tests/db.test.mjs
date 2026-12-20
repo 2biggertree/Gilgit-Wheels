@@ -372,5 +372,78 @@ await expectOk('admin can put an expired ad back live with a fresh 60 days', C, 
 await db.exec(`update public.listings set status='expired' where id='${m1}'`);
 await expectOk('expired ads can be deleted', M, `update public.listings set status='deleted' where id='${m1}' returning status`, r => r[0].status === 'deleted');
 
+// ---------------------------------------------------------------------------
+// Promotions and the Instagram queue
+// ---------------------------------------------------------------------------
+const P = '00000000-0000-0000-0000-000000000014';
+await db.exec(`insert into auth.users (id, email) values ('${P}', 'p@x.com'); update public.profiles set whatsapp='+923001230014' where id='${P}';`);
+const pAd = (await expectOk('seller posts an ad to promote', P, ins(P, 'custom_paid', gilgit, 'PROMO001'), r => r[0].status === 'pending'))[0].id;
+const rank = (id) => `select promo_rank r from public.listings_public where id='${id}'`;
+const promoOrder = async (who, code, ad, label) =>
+  (await expectOk(label ?? `order ${code}`, who, `select public.create_order('${code}', ${ad ? `'${ad}'` : 'null'}) id`, r => !!r[0].id))?.[0]?.id;
+const payAs = (who, id) => expectOk('submit payment', who, pay(id));
+const confirm = (id) => expectOk('admin confirms', C, `select public.confirm_order('${id}')`);
+
+await expectOk('promotion products are priced', null, `select count(*)::int n from public.products where code in ('promo_top','promo_featured','service_instagram') and price_pkr in (500,1000,1500)`, r => r[0].n === 3);
+await expectErr('a promotion needs an ad', P, `select public.create_order('promo_top')`, 'NOT_FOUND');
+await expectErr("cannot promote someone else's ad", G, `select public.create_order('promo_top', '${pAd}')`, 'NOT_FOUND');
+const t1 = await promoOrder(P, 'promo_top', pAd, 'seller orders top placement for a pending ad');
+await expectOk('same ad and product reuses the open order', P, `select public.create_order('promo_top', '${pAd}') id`, r => r[0].id === t1);
+await expectOk('order is tied to the ad and priced by the database', P, `select listing_id, amount_pkr from public.orders where id='${t1}'`, r => r[0].listing_id === pAd && r[0].amount_pkr === 500);
+await payAs(P, t1); await confirm(t1);
+await expectOk('promotion waits while the ad is pending', null, `select (paused_at is not null) paused from public.promotions where order_id='${t1}'`, r => r[0].paused === true);
+await expectOk('admin approves the ad', C, `update public.listings set status='live' where id='${pAd}' returning status`, r => r[0].status === 'live');
+await expectOk('promotion starts when the ad goes live: top placement', 'anon', rank(pAd), r => r[0].r === 1);
+await expectOk('promotion lasts 7 days from going live', null, `select extract(epoch from (ends_at - now())) / 86400 d from public.promotions where order_id='${t1}'`, r => r[0].d > 6.9 && r[0].d <= 7);
+
+const f1 = await promoOrder(P, 'promo_featured', pAd);
+await payAs(P, f1); await confirm(f1);
+await expectOk('featured outranks top placement', 'anon', rank(pAd), r => r[0].r === 2);
+
+const t2 = await promoOrder(P, 'promo_top', pAd, 'a second top placement');
+await payAs(P, t2); await confirm(t2);
+await expectOk('second promotion of the same kind starts when the first ends', null,
+  `select extract(epoch from (b.starts_at - a.ends_at)) s, extract(epoch from (b.ends_at - now())) / 86400 d from public.promotions a, public.promotions b where a.order_id='${t1}' and b.order_id='${t2}'`,
+  r => Math.abs(r[0].s) < 2 && r[0].d > 13.9 && r[0].d <= 14);
+
+await expectOk('seller can read own promotions', P, `select count(*)::int n from public.promotions where listing_id='${pAd}'`, r => r[0].n === 3);
+await expectOk('others cannot read them', G, `select count(*)::int n from public.promotions`, r => r[0].n === 0);
+await expectOk('anon cannot read them', 'anon', `select count(*)::int n from public.promotions`, r => r[0].n === 0);
+await expectErr('seller cannot write promotions directly', P, `insert into public.promotions (listing_id, kind, starts_at, ends_at) values ('${pAd}', 'featured', now(), now() + interval '30 days')`, 'row-level security');
+
+// Pausing: hide the ad, pretend 2 days pass, show it again: the days come back.
+await expectOk('admin hides the ad', C, `update public.listings set status='hidden' where id='${pAd}' returning status`, r => r[0].status === 'hidden');
+await expectOk('hidden ad has no running promotion', 'anon', `select count(*)::int n from public.listings_public where id='${pAd}'`, r => r[0].n === 0);
+// (the running ones began 4 days ago, before the pause)
+await db.exec(`update public.promotions set starts_at = case when starts_at <= now() then now() - interval '4 days' else starts_at end, paused_at = now() - interval '2 days' where listing_id='${pAd}' and paused_at is not null`);
+await expectOk('paused promotions kept their place', null, `select count(*)::int n from public.promotions where listing_id='${pAd}' and paused_at is not null`, r => r[0].n === 3);
+await expectOk('admin shows the ad again', C, `update public.listings set status='live' where id='${pAd}' returning status`, r => r[0].status === 'live');
+await expectOk('promotion is running again, dates moved by the 2 days paused', null,
+  `select extract(epoch from (max(ends_at) - now())) / 86400 d, bool_and(paused_at is null) running from public.promotions where listing_id='${pAd}'`,
+  r => r[0].running && r[0].d > 15.9 && r[0].d <= 16);
+await expectOk('ranked again', 'anon', rank(pAd), r => r[0].r === 2);
+
+// Refund ends the promotion
+await expectOk('admin refunds the featured order', C, `select public.refund_order('${f1}', 'test')`);
+await expectOk('featured is gone, top placement remains', 'anon', rank(pAd), r => r[0].r === 1);
+
+// Instagram queue
+const i1 = await promoOrder(P, 'service_instagram', pAd);
+await payAs(P, i1);
+await expectOk('nothing queued before payment is confirmed', null, `select count(*)::int n from public.service_requests`, r => r[0].n === 0);
+await confirm(i1);
+const q = await expectOk('Instagram post is queued', P, `select id, status from public.service_requests where order_id='${i1}'`, r => r.length === 1 && r[0].status === 'queued');
+await expectErr('seller cannot mark it done', P, `select public.mark_service_done('${q[0].id}')`, 'FORBIDDEN');
+await expectOk('staff marks it done', C, `select public.mark_service_done('${q[0].id}')`);
+await expectOk('done is recorded', null, `select status from public.service_requests where id='${q[0].id}'`, r => r[0].status === 'done');
+const i2 = await promoOrder(P, 'service_instagram', pAd, 'a second Instagram order');
+await payAs(P, i2); await confirm(i2);
+await expectOk('refund cancels a queued post', C, `select public.refund_order('${i2}', 'test')`);
+await expectOk('it shows as cancelled', null, `select status from public.service_requests where order_id='${i2}'`, r => r[0].status === 'cancelled');
+await expectOk('expiring the ad pauses promotions', null, `select public.expire_listings() n`, () => true);
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${pAd}'; select public.expire_listings();`);
+await expectOk('an expired ad shows no promotion', 'anon', `select count(*)::int n from public.listings_public where id='${pAd}'`, r => r[0].n === 0);
+await expectOk('and its promotion is paused', null, `select bool_and(paused_at is not null) p from public.promotions where listing_id='${pAd}' and ends_at > now()`, r => r[0].p === true);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

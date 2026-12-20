@@ -134,7 +134,7 @@ async function callOrder(form: FormData, fn: "confirm_order" | "reject_order" | 
   if (!id.success) back(form, "Invalid request.");
   const { error } = await supabase.rpc(fn, { p_order: id.data, ...args });
   if (error) back(form, error.message.includes("ORDER_STATE") ? "That order was already handled." : error.message);
-  updateTag(TAGS.listings); // plans change who is shown as a dealer and how many ads are visible
+  updateTag(TAGS.listings); // plans and promotions change what is shown and in which order
   back(form);
 }
 
@@ -158,6 +158,15 @@ const productForm = z.object({
   duration_days: z.coerce.number().int().min(1).max(365),
   listing_limit: z.coerce.number().int().min(1).max(1000),
 });
+
+export async function markServiceDone(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const { error } = await supabase.rpc("mark_service_done", { p_id: id.data });
+  if (error) back(form, error.message.includes("ORDER_STATE") ? "That one was already handled." : error.message);
+  back(form);
+}
 
 export async function saveProduct(form: FormData) {
   const supabase = await adminClient();

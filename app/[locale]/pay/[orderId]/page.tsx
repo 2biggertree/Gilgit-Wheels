@@ -32,7 +32,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
   const supabase = (await createSupabaseServer())!;
   const { data } = await supabase
     .from("orders")
-    .select("id, ref_code, product_code, amount_pkr, status, method, txn_id, proof_path, note, expires_at, created_at, submitted_at")
+    .select("id, ref_code, product_code, listing_id, amount_pkr, status, method, txn_id, proof_path, note, expires_at, created_at, submitted_at")
     .eq("id", orderId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -42,6 +42,11 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
     supabase.from("products").select("code, name_en, name_ur").eq("code", order.product_code).maybeSingle(),
     supabase.from("settings").select("value").eq("key", "payment_accounts").maybeSingle(),
   ]);
+  const { data: adRow } = order.listing_id
+    ? await supabase.from("listings").select("year, variant, makes(name), models(name)").eq("id", order.listing_id).maybeSingle()
+    : { data: null };
+  const ad = adRow as unknown as { year: number; variant: string | null; makes: { name: string } | null; models: { name: string } | null } | null;
+  const adTitle = ad ? [ad.makes?.name, ad.models?.name, ad.variant, ad.year].filter(Boolean).join(" ") : null;
   const p = t.pay;
   const state = orderState(order);
   const accounts = parseAccounts(setting?.value);
@@ -58,6 +63,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
       <section className="space-y-2 rounded-lg border border-stone-200 bg-white p-4">
         <dl className="space-y-1">
           <div className="flex justify-between gap-3"><dt className="text-stone-500">{p.product}</dt><dd className="font-medium">{product ? productName(product as Product, locale) : order.product_code}</dd></div>
+          {adTitle && <div className="flex justify-between gap-3"><dt className="text-stone-500">{p.ad}</dt><dd className="font-medium" dir="auto">{adTitle}</dd></div>}
           <div className="flex justify-between gap-3"><dt className="text-stone-500">{p.amount}</dt><dd className="font-bold" dir="ltr">{formatRupees(order.amount_pkr)}</dd></div>
         </dl>
         <div className="rounded-lg bg-brand-soft px-3 py-2 text-center">
@@ -109,7 +115,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
         </>
       )}
 
-      <Link href={`/${locale}/account/dealer`} className="inline-block text-brand underline">{p.back}</Link>
+      <Link href={order.listing_id ? `/${locale}/my-ads` : `/${locale}/account/dealer`} className="inline-block text-brand underline">{order.listing_id ? p.backToAds : p.back}</Link>
     </div>
   );
 }
