@@ -58,12 +58,12 @@ export function MyAdActions({
             <Link href={`/${locale}/my-ads/${id}/promote`} className={btn}>{t.promote}</Link>
           </>
         )}
-        {(status === "live" || status === "pending" || status === "expired") && (
+        {(status === "live" || status === "pending" || status === "expired" || status === "rejected") && (
           <>
             <Link href={`/${locale}/my-ads/${id}/edit`} className={btn}>{t.edit}</Link>
-            <button type="button" disabled={pending} className={btn} onClick={() => change("sold", t.confirmSold)}>
+            {status !== "rejected" && <button type="button" disabled={pending} className={btn} onClick={() => change("sold", t.confirmSold)}>
               {t.markSold}
-            </button>
+            </button>}
           </>
         )}
         <button

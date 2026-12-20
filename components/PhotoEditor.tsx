@@ -13,7 +13,7 @@ import type { Dictionary } from "@/app/[locale]/dictionaries";
 
 type Item =
   | { key: string; preview: string; saved: ListingPhoto }
-  | { key: string; preview: string; main: Resized; thumb: Resized };
+  | { key: string; preview: string; main: Resized; thumb: Resized; hash: string };
 
 const fromSaved = (p: ListingPhoto): Item => ({ key: p.path, preview: photoUrl(p.thumb_path), saved: p });
 
@@ -60,8 +60,8 @@ export function PhotoEditor({
     setProcessing(true);
     for (const file of Array.from(files).slice(0, MAX_PHOTOS - items.length)) {
       try {
-        const { main, thumb } = await resizePhoto(file);
-        change((list) => [...list, { key: crypto.randomUUID(), preview: URL.createObjectURL(thumb.blob), main, thumb }]);
+        const { main, thumb, hash } = await resizePhoto(file);
+        change((list) => [...list, { key: crypto.randomUUID(), preview: URL.createObjectURL(thumb.blob), main, thumb, hash }]);
       } catch {
         setMessage({ ok: false, text: t.photos.failed });
       }
@@ -98,7 +98,7 @@ export function PhotoEditor({
           return setMessage({ ok: false, text: errorsT.UPLOAD });
         }
       }
-      refs.push({ position, path: main, thumb_path: thumb, width: item.main.width, height: item.main.height });
+      refs.push({ position, path: main, thumb_path: thumb, width: item.main.width, height: item.main.height, phash: item.hash || null });
       uploaded += 1;
       setProgress(fill(t.photos.uploading, { n: String(uploaded), total: String(total) }));
     }

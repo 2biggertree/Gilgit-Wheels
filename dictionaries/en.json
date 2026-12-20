@@ -204,6 +204,7 @@
       "live": "Live",
       "hidden": "Hidden by admin",
       "sold": "Sold",
+      "rejected": "Rejected",
       "expired": "Expired",
       "deleted": "Deleted"
     },
@@ -220,7 +221,8 @@
     "expiredNote": "This ad ran its 60 days and is no longer shown. Renew it to put it back live, free.",
     "expiresToday": "Expires today. Renew to keep it live.",
     "expiresIn": "Expires in {n} days. Renew to keep it live.",
-    "promote": "Promote"
+    "promote": "Promote",
+    "rejectedFix": "Fix what is listed and save the ad to send it for review again."
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",
@@ -579,7 +581,17 @@
       "payment_refunded": "Your payment {ref} for {product}{where} was refunded.",
       "promotion_ending": "Your {kind} promotion on {title} ends on {date}.",
       "plan_ending": "Your {product} dealer plan ends on {date}. Renew to keep your ads and dealer page.",
-      "dealer_verified": "{name} is now a verified dealer."
+      "dealer_verified": "{name} is now a verified dealer.",
+      "ad_rejected": "Your ad {title} was not approved. {reason} You can fix it and send it again."
     }
+  },
+  "reviewReasons": {
+    "photos": "The photos need to be better (clear, the whole vehicle in the first one).",
+    "details": "Some details are wrong or missing.",
+    "price": "The price does not look right.",
+    "paperwork": "The paperwork status is unclear.",
+    "duplicate": "This looks like a copy of another ad.",
+    "not_allowed": "This kind of ad is not allowed.",
+    "other": "Your ad was not approved."
   }
 }

@@ -25,7 +25,7 @@ const EMPTY: FormState = {
   chassis_no: "", description: "",
 };
 
-type Photo = { key: string; preview: string; main: Resized; thumb: Resized };
+type Photo = { key: string; preview: string; main: Resized; thumb: Resized; hash: string };
 
 type Props = {
   locale: Locale;
@@ -196,8 +196,8 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     // One at a time: low-end phones run out of memory decoding several 12 MP photos at once.
     for (const file of Array.from(files).slice(0, room)) {
       try {
-        const { main, thumb } = await resizePhoto(file);
-        const photo: Photo = { key: crypto.randomUUID(), preview: URL.createObjectURL(thumb.blob), main, thumb };
+        const { main, thumb, hash } = await resizePhoto(file);
+        const photo: Photo = { key: crypto.randomUUID(), preview: URL.createObjectURL(thumb.blob), main, thumb, hash };
         setPhotos((p) => [...p, photo]);
       } catch {
         setPhotoError(true);
@@ -282,7 +282,7 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
             .upload(path, img.blob, { contentType: img.type, cacheControl: "31536000", upsert: false });
           if (upErr) throw upErr;
         }
-        refs.push({ position, path: main, thumb_path: thumb, width: photo.main.width, height: photo.main.height });
+        refs.push({ position, path: main, thumb_path: thumb, width: photo.main.width, height: photo.main.height, phash: photo.hash || null });
         uploaded += 1;
         setProgress(fill(t.photos.uploading, { n: String(uploaded), total: String(photos.length) }));
       });

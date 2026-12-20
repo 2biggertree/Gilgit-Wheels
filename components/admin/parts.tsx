@@ -9,6 +9,7 @@ export const TONE: Record<ListingStatus, string> = {
   hidden: "bg-red-100 text-red-900",
   sold: "bg-stone-200 text-stone-800",
   expired: "bg-stone-200 text-stone-600",
+  rejected: "bg-red-100 text-red-900",
   deleted: "bg-stone-200 text-stone-500",
 };
 

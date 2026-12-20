@@ -1,7 +1,7 @@
 // Hand-written row types matching supabase/migrations. Replace with
 // `npx supabase gen types typescript` once a project is linked.
 
-export type ListingStatus = "pending" | "live" | "hidden" | "sold" | "deleted" | "expired";
+export type ListingStatus = "pending" | "live" | "hidden" | "sold" | "deleted" | "expired" | "rejected";
 export type Fuel = "petrol" | "diesel" | "hybrid" | "electric" | "cng" | "lpg";
 export type Transmission = "manual" | "automatic";
 export type BodyType =
@@ -85,6 +85,6 @@ export type PublicListing = {
   dealer_verified: boolean | null;
 };
 
-export type ListingPhoto = { position: number; path: string; thumb_path: string; width: number | null; height: number | null };
+export type ListingPhoto = { position: number; path: string; thumb_path: string; width: number | null; height: number | null; phash?: string | null };
 
 export type Dealer = { slug: string; name: string; town_id: number; whatsapp: string; address: string | null; verified: boolean };

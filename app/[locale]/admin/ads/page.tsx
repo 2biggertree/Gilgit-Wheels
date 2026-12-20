@@ -4,7 +4,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { setListingStatus } from "@/lib/actions/admin";
 import { ActionButton, AdminListingRow, ErrorNote, LISTING_SELECT, btnDanger, btnPlain, btnPrimary, type AdminListing } from "@/components/admin/parts";
 
-const STATUSES = ["live", "pending", "hidden", "expired", "sold", "deleted"] as const;
+const STATUSES = ["live", "pending", "rejected", "hidden", "expired", "sold", "deleted"] as const;
 
 export default async function AdsPage({ searchParams }: PageProps<"/[locale]/admin/ads">) {
   const sp = await searchParams;
