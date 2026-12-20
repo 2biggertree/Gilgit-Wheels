@@ -72,7 +72,9 @@
     "verify": "Confirm",
     "resend": "Send again",
     "resent": "A new code is on its way.",
-    "changeDetails": "Go back"
+    "changeDetails": "Go back",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "nav2": {
     "myAds": "My ads"
@@ -385,7 +387,9 @@
       "badLink": "This link is wrong or has expired.",
       "rateLimited": "Too many tries. Please wait a few minutes.",
       "generic": "Something went wrong. Please try again."
-    }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "account": {
     "title": "My account",
