@@ -33,6 +33,14 @@ describe("notifications", () => {
     expect(notificationHref(r, "en")).toBe("/en/search?make=toyota&priceMax=80");
     expect(notificationHref(row("search_alert", { name: "All", count: 1, query: "" }), "ur")).toBe("/ur/search");
   });
+  it("words the inspection and paperwork-check steps", () => {
+    expect(text(row("check_requested", { title: "Toyota Prado 2015", date: "2026-12-28" }))).toContain("requested an inspection of your ad Toyota Prado 2015");
+    expect(text(row("check_assigned", { title: "Toyota Prado 2015", kind: "inspection", partner: "Ali Motors", date: "2026-12-28" })))
+      .toBe("Your inspection for Toyota Prado 2015 is arranged: Ali Motors, 28 Dec.");
+    expect(text(row("check_done", { title: "Toyota Prado 2015", kind: "paperwork" }))).toBe("The result of your paperwork check for Toyota Prado 2015 is ready. Open My requests to read it.");
+    expect(notificationHref(row("check_done", {}), "en")).toBe("/en/account/requests");
+    expect(notificationHref(row("check_requested", { listing_id: "abc" }), "en")).toBe("/en/listing/abc");
+  });
   it("links to the right place", () => {
     expect(notificationHref(row("ad_approved", { listing_id: "abc" }), "en")).toBe("/en/listing/abc");
     expect(notificationHref(row("payment_rejected", { order_id: "o1" }), "ur")).toBe("/ur/pay/o1");

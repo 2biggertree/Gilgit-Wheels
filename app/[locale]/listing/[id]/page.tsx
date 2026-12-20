@@ -151,6 +151,16 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
+      {!sold && (
+        <section className="space-y-2 rounded-lg border border-stone-200 bg-white p-4 text-sm">
+          <h2 className="font-semibold">{t.checks.sectionTitle}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/${locale}/listing/${l.id}/check?kind=inspection`} className="rounded-lg border border-brand px-3 py-3 text-center font-semibold text-brand">{t.checks.inspection.name}</Link>
+            <Link href={`/${locale}/listing/${l.id}/check?kind=paperwork`} className="rounded-lg border border-brand px-3 py-3 text-center font-semibold text-brand">{t.checks.paperwork.name}</Link>
+          </div>
+        </section>
+      )}
+
       <ReportForm listingId={l.id} t={t.report} />
 
       {/* Contact bar: fixed to the bottom on phones. */}

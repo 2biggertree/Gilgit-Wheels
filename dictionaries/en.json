@@ -582,7 +582,9 @@
     "empty": "Nothing yet. We will tell you here when an ad is approved, a payment is checked, or an ad you saved is sold or gets cheaper.",
     "kinds": {
       "top": "top placement",
-      "featured": "featured"
+      "featured": "featured",
+      "inspection": "inspection",
+      "paperwork": "paperwork check"
     },
     "types": {
       "ad_approved": "Your ad {title} is live.",
@@ -599,7 +601,10 @@
       "dealer_verified": "{name} is now a verified dealer.",
       "ad_rejected": "Your ad {title} was not approved. {reason} You can fix it and send it again.",
       "search_alert": "New on your saved search {name}: {count}.",
-      "instagram_posted": "Your ad {title} was posted on the GilgitWheels Instagram. Open the ad's promote page to see the post."
+      "instagram_posted": "Your ad {title} was posted on the GilgitWheels Instagram. Open the ad's promote page to see the post.",
+      "check_requested": "A buyer requested an inspection of your ad {title}, around {date}. Please agree a time when we contact you.",
+      "check_assigned": "Your {kind} for {title} is arranged: {details}.",
+      "check_done": "The result of your {kind} for {title} is ready. Open My requests to read it."
     }
   },
   "reviewReasons": {
@@ -610,5 +615,55 @@
     "duplicate": "This looks like a copy of another ad.",
     "not_allowed": "This kind of ad is not allowed.",
     "other": "Your ad was not approved."
+  },
+  "checks": {
+    "title": "Check a car",
+    "sectionTitle": "Check before you buy",
+    "loginFirst": "Log in to ask for an inspection or a paperwork check.",
+    "inspection": {
+      "name": "Inspection",
+      "body": "A trusted local mechanic inspects the car and sends you a written report with photos."
+    },
+    "paperwork": {
+      "name": "Paperwork check",
+      "body": "Our staff check the profiling or registration status and send you the result."
+    },
+    "price": "Fee: {price}",
+    "sellerNote": "We will ask the seller to agree a time with you.",
+    "dateLabel": "Preferred date",
+    "timeLabel": "When can we call you?",
+    "times": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "noteLabel": "Anything we should look at? (optional)",
+    "submit": "Continue to payment",
+    "working": "Please wait…",
+    "back": "Back to the ad",
+    "errors": {
+      "NOT_SIGNED_IN": "Please log in first.",
+      "BANNED": "Your account cannot do this.",
+      "INVALID": "Check the date (within the next 30 days) and try again.",
+      "NOT_FOUND": "This ad is no longer available.",
+      "OWN_AD": "You cannot ask for a check on your own ad.",
+      "TOO_MANY_ORDERS": "You have too many unpaid orders. Pay or wait for them to expire first.",
+      "GENERIC": "Something went wrong. Please try again."
+    },
+    "requestsTitle": "My requests",
+    "requestsEmpty": "No requests yet. Open an ad and choose Inspection or Paperwork check.",
+    "status": {
+      "awaiting_payment": "Waiting for payment",
+      "paid": "Paid, being arranged",
+      "assigned": "Arranged",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "preferredOn": "Preferred date: {date}",
+    "payNow": "Pay now",
+    "viewPayment": "View payment",
+    "result": "Result",
+    "file": "File {n}"
   }
 }
