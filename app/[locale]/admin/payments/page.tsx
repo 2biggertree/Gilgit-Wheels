@@ -8,6 +8,7 @@ type Row = {
   id: string;
   ref_code: string;
   product_code: string;
+  listing_id: string | null;
   amount_pkr: number;
   status: string;
   method: string | null;
@@ -21,7 +22,7 @@ type Row = {
 };
 
 const SELECT =
-  "id, ref_code, product_code, amount_pkr, status, method, txn_id, proof_path, note, submitted_at, decided_at, " +
+  "id, ref_code, product_code, listing_id, amount_pkr, status, method, txn_id, proof_path, note, submitted_at, decided_at, " +
   "profiles(full_name, email, whatsapp), dealers(name)";
 
 const METHOD: Record<string, string> = { jazzcash: "JazzCash", easypaisa: "Easypaisa", bank: "Bank transfer" };
@@ -58,7 +59,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/[locale
     <section className="space-y-4">
       <ErrorNote error={typeof sp.error === "string" ? sp.error : undefined} />
       <h2 className="font-semibold">Waiting to be checked ({queue.length})</h2>
-      <p className="text-sm text-stone-500">Check the amount and the reference code in the JazzCash, Easypaisa or bank statement, then confirm. Confirming starts the plan at once.</p>
+      <p className="text-sm text-stone-500">Check the amount and the reference code in the JazzCash, Easypaisa or bank statement, then confirm. Confirming starts the plan or promotion at once.</p>
       {queue.length === 0 && <p className="text-stone-500">Nothing waiting. 🎉</p>}
       <ul className="space-y-3">
         {queue.map((o) => (
@@ -67,7 +68,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/[locale
               <div className="min-w-0">{who(o)}</div>
               <div className="text-end">
                 <p className="text-base font-bold" dir="ltr">{formatRupees(o.amount_pkr)}</p>
-                <p className="text-xs text-stone-500">{o.product_code}</p>
+                <p className="text-xs text-stone-500">{o.product_code}{o.listing_id && <> · <a href={`/${locale}/listing/${o.listing_id}`} className="text-brand underline">ad</a></>}</p>
               </div>
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">

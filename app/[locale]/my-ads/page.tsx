@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "../dictionaries";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
-import { formatPrice, photoUrl } from "@/lib/format";
+import { daysUntil, formatPrice, photoUrl } from "@/lib/format";
+import { fill } from "@/lib/i18n";
 import { LoginPrompt } from "@/components/LoginPrompt";
 import { MyAdActions } from "@/components/MyAdActions";
 import { MyAdRow } from "@/components/MyAdRow";
@@ -34,6 +35,7 @@ type Row = {
   year: number;
   variant: string | null;
   price_pkr: number;
+  expires_at: string | null;
   makes: { name: string } | null;
   models: { name: string } | null;
   listing_photos: { thumb_path: string; position: number }[];
@@ -44,6 +46,7 @@ const STATUS_TONE: Record<ListingStatus, string> = {
   live: "bg-emerald-100 text-emerald-900",
   hidden: "bg-red-100 text-red-900",
   sold: "bg-stone-200 text-stone-800",
+  expired: "bg-amber-100 text-amber-900",
   deleted: "bg-stone-200 text-stone-500",
 };
 
@@ -54,7 +57,7 @@ async function MyAdsList() {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase!
     .from("listings")
-    .select("id, status, year, variant, price_pkr, makes(name), models(name), listing_photos(thumb_path, position)")
+    .select("id, status, year, variant, price_pkr, expires_at, makes(name), models(name), listing_photos(thumb_path, position)")
     .eq("owner_id", user.id)
     .neq("status", "deleted")
     .order("created_at", { ascending: false })
@@ -85,6 +88,9 @@ async function MyAdsList() {
       <ul className="space-y-3">
         {data.map((ad) => {
           const cover = [...ad.listing_photos].sort((a, b) => a.position - b.position)[0];
+          const daysLeft = ad.status === "live" && ad.expires_at
+            ? daysUntil(ad.expires_at)
+            : null;
           const title = [ad.makes?.name, ad.models?.name, ad.variant, ad.year].filter(Boolean).join(" ");
           return (
             <MyAdRow
@@ -95,7 +101,11 @@ async function MyAdsList() {
               status={overLimit.has(ad.id) ? t.myAds.planHidden : t.myAds.status[ad.status]}
               tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : STATUS_TONE[ad.status]}
             >
-              <MyAdActions id={ad.id} locale={locale} status={ad.status} t={t.myAds} errorsT={t.errors} />
+              {ad.status === "expired" && <p className="text-sm text-amber-900">{t.myAds.expiredNote}</p>}
+              {daysLeft !== null && daysLeft <= 7 && (
+                <p className="text-sm text-amber-900">{daysLeft <= 0 ? t.myAds.expiresToday : fill(t.myAds.expiresIn, { n: String(daysLeft) })}</p>
+              )}
+              <MyAdActions id={ad.id} locale={locale} status={ad.status} canRenew={ad.status === "expired" || (daysLeft !== null && daysLeft <= 7)} t={t.myAds} errorsT={t.errors} />
             </MyAdRow>
           );
         })}

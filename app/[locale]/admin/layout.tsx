@@ -14,6 +14,7 @@ const TABS = [
   ["/users", "Users"],
   ["/dealers", "Dealers"],
   ["/payments", "Payments"],
+  ["/promotions", "Promotions"],
   ["/settings", "Settings"],
   ["/chassis", "Flagged chassis"],
   ["/log", "Log"],

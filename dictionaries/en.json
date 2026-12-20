@@ -26,7 +26,8 @@
       "whatsappBody": "Message the seller directly. No middleman.",
       "localTitle": "Local towns",
       "localBody": "See exactly which town the car is in."
-    }
+    },
+    "featured": "Featured ads"
   },
   "login": {
     "title": "Log in or create an account",
@@ -164,7 +165,8 @@
     "STATUS_CHANGE_NOT_ALLOWED": "This change is not allowed.",
     "GENERIC": "Something went wrong. Please try again.",
     "UPLOAD": "A photo failed to upload. Check your connection and try again.",
-    "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan)."
+    "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan).",
+    "RENEW_NOT_ALLOWED": "This ad can only be renewed in its last 7 days or after it expires."
   },
   "listing": {
     "price": "Price",
@@ -190,7 +192,9 @@
     "latest": "Latest ads",
     "noPhoto": "No photo",
     "enlarge": "View full screen",
-    "close": "Close"
+    "close": "Close",
+    "featured": "Featured",
+    "promoted": "Promoted"
   },
   "myAds": {
     "title": "My ads",
@@ -200,6 +204,7 @@
       "live": "Live",
       "hidden": "Hidden by admin",
       "sold": "Sold",
+      "expired": "Expired",
       "deleted": "Deleted"
     },
     "edit": "Edit",
@@ -209,7 +214,13 @@
     "confirmDelete": "Delete this ad? This cannot be undone.",
     "confirmSold": "Mark this ad as sold?",
     "editRequeues": "Saving changes sends a live ad back for a quick review.",
-    "planHidden": "Not shown: over your ad limit"
+    "planHidden": "Not shown: over your ad limit",
+    "renew": "Renew",
+    "renewing": "Renewing…",
+    "expiredNote": "This ad ran its 60 days and is no longer shown. Renew it to put it back live, free.",
+    "expiresToday": "Expires today. Renew to keep it live.",
+    "expiresIn": "Expires in {n} days. Renew to keep it live.",
+    "promote": "Promote"
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",
@@ -482,7 +493,9 @@
       "NOT_FOUND": "Order not found.",
       "UPLOAD": "The screenshot could not be uploaded. Check your connection and try again.",
       "GENERIC": "Something went wrong. Please try again."
-    }
+    },
+    "ad": "Ad",
+    "backToAds": "Back to My ads"
   },
   "payments": {
     "title": "My payments",
@@ -521,5 +534,30 @@
         "GENERIC": "Something went wrong. Please try again."
       }
     }
+  },
+  "promote": {
+    "title": "Promote this ad",
+    "intro": "Reach more buyers. You pay by JazzCash, Easypaisa or bank transfer and we start it as soon as we confirm your payment.",
+    "forDays": "{n} days",
+    "pay": "Pay Rs {price}",
+    "runningUntil": "Running until {date}",
+    "pausedNote": "Paused while the ad is not live. The days left are kept.",
+    "queuedNote": "Queued. We post it within 3 days.",
+    "products": {
+      "promo_top": {
+        "name": "Top placement",
+        "body": "Your ad shows above normal ads in matching search results for 7 days. Buying again adds 7 more days."
+      },
+      "promo_featured": {
+        "name": "Featured ad",
+        "body": "Your ad appears in the featured row on the home page and at the top of search results, with a gold label, for 7 days."
+      },
+      "service_instagram": {
+        "name": "Instagram post",
+        "body": "We post your car on the GilgitWheels Instagram (post and story) within 3 days, with a link back to your ad."
+      }
+    },
+    "notLive": "Only live or waiting ads can be promoted.",
+    "back": "Back to My ads"
   }
 }

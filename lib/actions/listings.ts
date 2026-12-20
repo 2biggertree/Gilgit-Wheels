@@ -120,6 +120,20 @@ export async function setListingStatus(id: string, status: "sold" | "deleted"): 
   return { ok: true };
 }
 
+/** Restart an ad's 60 days (free). Allowed when it has expired or has 7 days or less left. */
+export async function renewListing(id: string): Promise<ActionResult> {
+  const user = await getSessionUser();
+  const supabase = await createSupabaseServer();
+  if (!user || !supabase) return fail("NOT_SIGNED_IN");
+  if (!z.uuid().safeParse(id).success) return fail("INVALID");
+
+  const { error } = await supabase.rpc("renew_listing", { p_id: id });
+  if (error) return fail(toErrorCode(error));
+
+  refresh(id);
+  return { ok: true };
+}
+
 /**
  * Replace an ad's photos (first one is the main photo). New files are already in
  * storage; files no longer used are removed. An unverified seller's live ad

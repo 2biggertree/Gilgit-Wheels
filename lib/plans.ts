@@ -25,6 +25,7 @@ export type Order = {
   status: OrderStatus;
   method: PaymentMethod | null;
   txn_id: string | null;
+  listing_id?: string | null;
   proof_path: string | null;
   note: string | null;
   expires_at: string;

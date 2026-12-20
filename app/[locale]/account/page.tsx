@@ -23,7 +23,7 @@ export default function AccountPage({ searchParams }: PageProps<"/[locale]/accou
   );
 }
 
-const STATUSES = ["live", "pending", "sold", "hidden"] as const;
+const STATUSES = ["live", "pending", "expired", "sold", "hidden"] as const;
 
 async function Overview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [sp, user, locale, t] = await Promise.all([searchParams, getSessionUser(), getLocale(), getDictionary()]);

@@ -329,5 +329,121 @@ await expectOk('a new user saves an ad and a search', K, `${fav(K, pubAd)}; ${sa
 await db.exec(`delete from auth.users where id='${K}'`);
 await expectOk('deleting a user removes their saved data', null, `select (select count(*) from public.favourites where user_id='${K}')::int f, (select count(*) from public.saved_searches where user_id='${K}')::int s`, r => r[0].f === 0 && r[0].s === 0);
 
+// ---------------------------------------------------------------------------
+// Ad expiry and renewal
+// ---------------------------------------------------------------------------
+const M = '00000000-0000-0000-0000-000000000013';
+await db.exec(`insert into auth.users (id, email) values ('${M}', 'm@x.com'); update public.profiles set whatsapp='+923001230013' where id='${M}';`);
+const m1 = (await expectOk('seller posts an ad', M, ins(M, 'custom_paid', gilgit, 'EXP0001'), r => r[0].status === 'pending'))[0].id;
+await expectOk('no expiry date while pending', null, `select expires_at from public.listings where id='${m1}'`, r => r[0].expires_at === null);
+await expectOk('admin approves it', C, `update public.listings set status='live' where id='${m1}' returning status`, r => r[0].status === 'live');
+await expectOk('approval starts the 60 days', null, `select extract(epoch from (expires_at - now())) / 86400 d from public.listings where id='${m1}'`, r => r[0].d > 59.9 && r[0].d <= 60);
+const pubCount = (id) => `select count(*)::int n from public.listings_public where id='${id}'`;
+await expectOk('ad is public', 'anon', pubCount(m1), r => r[0].n === 1);
+await expectErr('too early to renew', M, `select public.renew_listing('${m1}')`, 'RENEW_NOT_ALLOWED');
+await expectErr('seller cannot set live/expired directly', M, `update public.listings set status='expired' where id='${m1}'`, 'STATUS_CHANGE_NOT_ALLOWED');
+await expectErr('anon cannot renew', 'anon', `select public.renew_listing('${m1}')`, 'permission denied');
+await expectErr('anon cannot run the expiry job', 'anon', `select public.expire_listings()`, 'permission denied');
+await expectErr('a signed-in user cannot run the expiry job', G, `select public.expire_listings()`, 'permission denied');
+
+await db.exec(`update public.listings set expires_at = now() + interval '3 days' where id='${m1}'`);
+await expectErr('another seller cannot renew it', G, `select public.renew_listing('${m1}')`, 'NOT_FOUND');
+await expectOk('3 days left: still public', 'anon', pubCount(m1), r => r[0].n === 1);
+await expectOk('3 days left: renewal allowed', M, `select public.renew_listing('${m1}') e`, r => !!r[0].e);
+await expectOk('it stays live without a new review', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'live');
+await expectOk('renewal restarts the 60 days', null, `select extract(epoch from (expires_at - now())) / 86400 d from public.listings where id='${m1}'`, r => r[0].d > 59.9);
+
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${m1}'`);
+await expectOk('past its date: gone from public at once', 'anon', pubCount(m1), r => r[0].n === 0);
+await expectOk('the job marks it expired', null, `select public.expire_listings() n`, r => r[0].n === 1);
+await expectOk('owner sees it as expired', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'expired');
+await expectOk('expired ads do not count toward the limit', null, `select count(*)::int n from public.listings where owner_id='${M}' and status in ('pending','live')`, r => r[0].n === 0);
+await expectOk('seller can still edit an expired ad (stays expired)', M, `update public.listings set price_pkr = 7500000 where id='${m1}' returning status`, r => r[0].status === 'expired');
+await expectOk('expired ad can be renewed', M, `select public.renew_listing('${m1}') e`, r => !!r[0].e);
+await expectOk('and is live again', M, `select status from public.listings where id='${m1}'`, r => r[0].status === 'live');
+await expectOk('and is public again', 'anon', pubCount(m1), r => r[0].n === 1);
+
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${m1}'; select public.expire_listings();`);
+const room = (await db.query(`select public.owner_ad_limit('${M}') n`)).rows[0].n;
+for (let i = 0; i < room; i++) await expectOk(`seller fills the limit (${i + 1}/${room})`, M, ins(M, 'custom_paid', gilgit, 'EXPX' + i), r => r.length === 1);
+await expectErr('renewing an expired ad over the limit is refused', M, `select public.renew_listing('${m1}')`, 'AD_LIMIT');
+await db.exec(`update public.listings set status='expired', expires_at = now() - interval '5 days' where id='${m1}'`);
+await expectOk('admin can put an expired ad back live with a fresh 60 days', C, `update public.listings set status='live' where id='${m1}' returning extract(epoch from (expires_at - now())) / 86400 d`, r => r[0].d > 59.9);
+await db.exec(`update public.listings set status='expired' where id='${m1}'`);
+await expectOk('expired ads can be deleted', M, `update public.listings set status='deleted' where id='${m1}' returning status`, r => r[0].status === 'deleted');
+
+// ---------------------------------------------------------------------------
+// Promotions and the Instagram queue
+// ---------------------------------------------------------------------------
+const P = '00000000-0000-0000-0000-000000000014';
+await db.exec(`insert into auth.users (id, email) values ('${P}', 'p@x.com'); update public.profiles set whatsapp='+923001230014' where id='${P}';`);
+const pAd = (await expectOk('seller posts an ad to promote', P, ins(P, 'custom_paid', gilgit, 'PROMO001'), r => r[0].status === 'pending'))[0].id;
+const rank = (id) => `select promo_rank r from public.listings_public where id='${id}'`;
+const promoOrder = async (who, code, ad, label) =>
+  (await expectOk(label ?? `order ${code}`, who, `select public.create_order('${code}', ${ad ? `'${ad}'` : 'null'}) id`, r => !!r[0].id))?.[0]?.id;
+const payAs = (who, id) => expectOk('submit payment', who, pay(id));
+const confirm = (id) => expectOk('admin confirms', C, `select public.confirm_order('${id}')`);
+
+await expectOk('promotion products are priced', null, `select count(*)::int n from public.products where code in ('promo_top','promo_featured','service_instagram') and price_pkr in (500,1000,1500)`, r => r[0].n === 3);
+await expectErr('a promotion needs an ad', P, `select public.create_order('promo_top')`, 'NOT_FOUND');
+await expectErr("cannot promote someone else's ad", G, `select public.create_order('promo_top', '${pAd}')`, 'NOT_FOUND');
+const t1 = await promoOrder(P, 'promo_top', pAd, 'seller orders top placement for a pending ad');
+await expectOk('same ad and product reuses the open order', P, `select public.create_order('promo_top', '${pAd}') id`, r => r[0].id === t1);
+await expectOk('order is tied to the ad and priced by the database', P, `select listing_id, amount_pkr from public.orders where id='${t1}'`, r => r[0].listing_id === pAd && r[0].amount_pkr === 500);
+await payAs(P, t1); await confirm(t1);
+await expectOk('promotion waits while the ad is pending', null, `select (paused_at is not null) paused from public.promotions where order_id='${t1}'`, r => r[0].paused === true);
+await expectOk('admin approves the ad', C, `update public.listings set status='live' where id='${pAd}' returning status`, r => r[0].status === 'live');
+await expectOk('promotion starts when the ad goes live: top placement', 'anon', rank(pAd), r => r[0].r === 1);
+await expectOk('promotion lasts 7 days from going live', null, `select extract(epoch from (ends_at - now())) / 86400 d from public.promotions where order_id='${t1}'`, r => r[0].d > 6.9 && r[0].d <= 7);
+
+const f1 = await promoOrder(P, 'promo_featured', pAd);
+await payAs(P, f1); await confirm(f1);
+await expectOk('featured outranks top placement', 'anon', rank(pAd), r => r[0].r === 2);
+
+const t2 = await promoOrder(P, 'promo_top', pAd, 'a second top placement');
+await payAs(P, t2); await confirm(t2);
+await expectOk('second promotion of the same kind starts when the first ends', null,
+  `select extract(epoch from (b.starts_at - a.ends_at)) s, extract(epoch from (b.ends_at - now())) / 86400 d from public.promotions a, public.promotions b where a.order_id='${t1}' and b.order_id='${t2}'`,
+  r => Math.abs(r[0].s) < 2 && r[0].d > 13.9 && r[0].d <= 14);
+
+await expectOk('seller can read own promotions', P, `select count(*)::int n from public.promotions where listing_id='${pAd}'`, r => r[0].n === 3);
+await expectOk('others cannot read them', G, `select count(*)::int n from public.promotions`, r => r[0].n === 0);
+await expectOk('anon cannot read them', 'anon', `select count(*)::int n from public.promotions`, r => r[0].n === 0);
+await expectErr('seller cannot write promotions directly', P, `insert into public.promotions (listing_id, kind, starts_at, ends_at) values ('${pAd}', 'featured', now(), now() + interval '30 days')`, 'row-level security');
+
+// Pausing: hide the ad, pretend 2 days pass, show it again: the days come back.
+await expectOk('admin hides the ad', C, `update public.listings set status='hidden' where id='${pAd}' returning status`, r => r[0].status === 'hidden');
+await expectOk('hidden ad has no running promotion', 'anon', `select count(*)::int n from public.listings_public where id='${pAd}'`, r => r[0].n === 0);
+// (the running ones began 4 days ago, before the pause)
+await db.exec(`update public.promotions set starts_at = case when starts_at <= now() then now() - interval '4 days' else starts_at end, paused_at = now() - interval '2 days' where listing_id='${pAd}' and paused_at is not null`);
+await expectOk('paused promotions kept their place', null, `select count(*)::int n from public.promotions where listing_id='${pAd}' and paused_at is not null`, r => r[0].n === 3);
+await expectOk('admin shows the ad again', C, `update public.listings set status='live' where id='${pAd}' returning status`, r => r[0].status === 'live');
+await expectOk('promotion is running again, dates moved by the 2 days paused', null,
+  `select extract(epoch from (max(ends_at) - now())) / 86400 d, bool_and(paused_at is null) running from public.promotions where listing_id='${pAd}'`,
+  r => r[0].running && r[0].d > 15.9 && r[0].d <= 16);
+await expectOk('ranked again', 'anon', rank(pAd), r => r[0].r === 2);
+
+// Refund ends the promotion
+await expectOk('admin refunds the featured order', C, `select public.refund_order('${f1}', 'test')`);
+await expectOk('featured is gone, top placement remains', 'anon', rank(pAd), r => r[0].r === 1);
+
+// Instagram queue
+const i1 = await promoOrder(P, 'service_instagram', pAd);
+await payAs(P, i1);
+await expectOk('nothing queued before payment is confirmed', null, `select count(*)::int n from public.service_requests`, r => r[0].n === 0);
+await confirm(i1);
+const q = await expectOk('Instagram post is queued', P, `select id, status from public.service_requests where order_id='${i1}'`, r => r.length === 1 && r[0].status === 'queued');
+await expectErr('seller cannot mark it done', P, `select public.mark_service_done('${q[0].id}')`, 'FORBIDDEN');
+await expectOk('staff marks it done', C, `select public.mark_service_done('${q[0].id}')`);
+await expectOk('done is recorded', null, `select status from public.service_requests where id='${q[0].id}'`, r => r[0].status === 'done');
+const i2 = await promoOrder(P, 'service_instagram', pAd, 'a second Instagram order');
+await payAs(P, i2); await confirm(i2);
+await expectOk('refund cancels a queued post', C, `select public.refund_order('${i2}', 'test')`);
+await expectOk('it shows as cancelled', null, `select status from public.service_requests where order_id='${i2}'`, r => r[0].status === 'cancelled');
+await expectOk('expiring the ad pauses promotions', null, `select public.expire_listings() n`, () => true);
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${pAd}'; select public.expire_listings();`);
+await expectOk('an expired ad shows no promotion', 'anon', `select count(*)::int n from public.listings_public where id='${pAd}'`, r => r[0].n === 0);
+await expectOk('and its promotion is paused', null, `select bool_and(paused_at is not null) p from public.promotions where listing_id='${pAd}' and ends_at > now()`, r => r[0].p === true);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

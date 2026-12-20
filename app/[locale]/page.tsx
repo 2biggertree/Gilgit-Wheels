@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getDictionary, getLocale } from "./dictionaries";
-import { getLatestListings } from "@/lib/data";
+import { getFeaturedListings, getLatestListings } from "@/lib/data";
 import { ListingCard } from "@/components/ListingCard";
 
 export default async function HomePage() {
-  const [t, locale, latest] = await Promise.all([getDictionary(), getLocale(), getLatestListings()]);
+  const [t, locale, latest, featured] = await Promise.all([getDictionary(), getLocale(), getLatestListings(), getFeaturedListings()]);
+  const promoLabels = { featured: t.listing.featured, promoted: t.listing.promoted };
   const trust = [
     { title: t.home.trust.statusTitle, body: t.home.trust.statusBody },
     { title: t.home.trust.whatsappTitle, body: t.home.trust.whatsappBody },
@@ -38,6 +39,17 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {featured.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">{t.home.featured}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {featured.map((l) => (
+              <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} verifiedLabel={t.dealer.verified} dealerLabel={t.listing.dealer} promoLabels={promoLabels} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {latest.length > 0 ? (
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
@@ -46,7 +58,7 @@ export default async function HomePage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {latest.map((l) => (
-              <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} verifiedLabel={t.dealer.verified} dealerLabel={t.listing.dealer} />
+              <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} verifiedLabel={t.dealer.verified} dealerLabel={t.listing.dealer} promoLabels={promoLabels} />
             ))}
           </div>
         </section>
