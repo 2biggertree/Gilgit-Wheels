@@ -153,7 +153,26 @@
       "car": "Cars",
       "bike": "Motorbikes"
     },
-    "feeNote": "Posting fee: {fee}. After you submit you pay by JazzCash, NayaPay or bank; once we confirm your payment the ad goes to review."
+    "feeNote": "Posting fee: {fee}. After you submit you pay by JazzCash, NayaPay or bank; once we confirm your payment the ad goes to review.",
+    "assisted": {
+      "title": "Post an ad for a seller",
+      "intro": "Fill the ad from what the seller sent on WhatsApp. It goes live at once, showing the seller's number. Then send the seller the claim link so the ad becomes theirs.",
+      "sellerName": "Seller's name",
+      "sellerWhatsapp": "Seller's WhatsApp number",
+      "done": "The ad is live.",
+      "claimIntro": "Send this link to the seller. They log in or sign up and tap Take over.",
+      "sendWhatsapp": "Send on WhatsApp",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "claimNote": "The link works once and expires in 14 days. It is shown only now; you can make a new one from the list below.",
+      "waMessage": "Assalam o alaikum {name}, your car ad is now live on GilgitWheels. Open this link to take control of it (edit, mark sold): {url}\n\nآپ کا اشتہار گلگت وہیلز پر لگ گیا ہے۔ اسے سنبھالنے کے لیے یہ لنک کھولیں: {url}",
+      "another": "Post another",
+      "recent": "Ads you posted for sellers",
+      "claimed": "Claimed",
+      "unclaimed": "Not claimed yet",
+      "newLink": "New claim link",
+      "linkFailed": "Could not make a link."
+    }
   },
   "errors": {
     "NOT_SIGNED_IN": "Please log in again.",
@@ -605,7 +624,8 @@
       "instagram_posted": "Your ad {title} was posted on the GilgitWheels Instagram. Open the ad's promote page to see the post.",
       "check_requested": "A buyer requested an inspection of your ad {title}, around {date}. Please agree a time when we contact you.",
       "check_assigned": "Your {kind} for {title} is arranged: {details}.",
-      "check_done": "The result of your {kind} for {title} is ready. Open My requests to read it."
+      "check_done": "The result of your {kind} for {title} is ready. Open My requests to read it.",
+      "assisted_claimed": "{title} was taken over by its seller."
     }
   },
   "reviewReasons": {
@@ -667,6 +687,7 @@
     "result": "Result",
     "file": "File {n}"
   },
+<<<<<<< HEAD
   "priceGuide": {
     "title": "Price guide",
     "intro": "What cars like yours are really selling for in the north: pick a make, model and year.",
@@ -687,5 +708,21 @@
     "basis": "From {n} similar ads in the last 180 days.",
     "basisNcp": "From {n} similar NCP ads in the last 180 days.",
     "more": "Price guide"
+=======
+  "claim": {
+    "title": "Take over your ad",
+    "loginFirst": "Log in or create an account to take over this ad.",
+    "body": "Our team posted this ad for you. Take it over to edit it, mark it sold or renew it. Your phone number stays as its contact.",
+    "button": "Take over this ad",
+    "working": "Please wait…",
+    "invalid": "This link has already been used or has expired. Ask us for a new one.",
+    "errors": {
+      "NOT_SIGNED_IN": "Please log in first.",
+      "CLAIM_INVALID": "This link has already been used or has expired. Ask us for a new one.",
+      "AD_LIMIT": "You have reached your limit of active ads.",
+      "BANNED": "Your account cannot do this.",
+      "GENERIC": "Something went wrong. Please try again."
+    }
+>>>>>>> origin/main
   }
 }
