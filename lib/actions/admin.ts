@@ -7,10 +7,19 @@ import { TAGS } from "@/lib/data";
 import { normalizePkMobile } from "@/lib/phone";
 import { z } from "zod";
 
-// Staff-only actions. Every one re-checks is_admin() on the server, and the
+// Staff-only actions. Every one re-checks the role (is_moderator or is_admin) on the server, and the
 // database enforces it again through RLS and writes the admin_log rows.
 
 const BACK = /^\/(en|ur)\/admin(\/[a-z]+)?(\?[\w=&%.-]*)?$/;
+
+/** Moderators and admins: ads, reports, bans, flagged chassis numbers. */
+async function staffClient() {
+  const supabase = await createSupabaseServer();
+  if (!supabase) redirect("/");
+  const { data } = await supabase.rpc("is_moderator");
+  if (data !== true) redirect("/");
+  return supabase;
+}
 
 async function adminClient() {
   const supabase = await createSupabaseServer();
@@ -29,8 +38,24 @@ function back(form: FormData, error?: string): never {
 
 const uuid = z.string().uuid();
 
-export async function setListingStatus(form: FormData) {
+/** Admin only: make someone a moderator, or take it away again (a dealer goes back to dealer). */
+export async function setModerator(form: FormData) {
   const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const make = form.get("moderator") === "true";
+  let role: "moderator" | "user" | "dealer" = "moderator";
+  if (!make) {
+    const { data: dealer } = await supabase.from("dealers").select("id").eq("owner_id", id.data).maybeSingle();
+    role = dealer ? "dealer" : "user";
+  }
+  const { error } = await supabase.from("profiles").update({ role }).eq("id", id.data);
+  if (error) back(form, error.message);
+  back(form);
+}
+
+export async function setListingStatus(form: FormData) {
+  const supabase = await staffClient();
   const id = uuid.safeParse(form.get("id"));
   const status = z.enum(["live", "hidden", "sold", "deleted"]).safeParse(form.get("status"));
   if (!id.success || !status.success) back(form, "Invalid request.");
@@ -42,7 +67,7 @@ export async function setListingStatus(form: FormData) {
 }
 
 export async function resolveReport(form: FormData) {
-  const supabase = await adminClient();
+  const supabase = await staffClient();
   const id = uuid.safeParse(form.get("id"));
   const status = z.enum(["actioned", "dismissed"]).safeParse(form.get("status"));
   const hideListing = uuid.safeParse(form.get("hideListing"));
@@ -59,7 +84,7 @@ export async function resolveReport(form: FormData) {
 }
 
 export async function setBanned(form: FormData) {
-  const supabase = await adminClient();
+  const supabase = await staffClient();
   const id = uuid.safeParse(form.get("id"));
   if (!id.success) back(form, "Invalid request.");
   const banned = form.get("banned") === "true";
@@ -109,7 +134,7 @@ export async function setDealerVerified(form: FormData) {
 }
 
 export async function flagChassis(form: FormData) {
-  const supabase = await adminClient();
+  const supabase = await staffClient();
   const raw = String(form.get("chassis") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (raw.length < 5) back(form, "Enter the full chassis number.");
   const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
@@ -119,7 +144,7 @@ export async function flagChassis(form: FormData) {
 }
 
 export async function unflagChassis(form: FormData) {
-  const supabase = await adminClient();
+  const supabase = await staffClient();
   const chassis = String(form.get("chassis") ?? "");
   const { error } = await supabase.from("flagged_chassis").delete().eq("chassis_no", chassis);
   if (error) back(form, error.message);

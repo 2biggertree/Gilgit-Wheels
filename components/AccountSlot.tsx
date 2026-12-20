@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/server";
+import { getStaffRole } from "@/lib/staff";
 import type { Locale } from "@/lib/i18n";
 import { LogoutButton } from "./LogoutButton";
 import { NotificationsBell } from "./NotificationsBell";
@@ -19,7 +20,7 @@ export async function AccountSlot({
   notificationsLabel: string;
 }) {
   const user = await getSessionUser();
-  const isAdmin = user ? ((await (await createSupabaseServer())?.rpc("is_admin"))?.data ?? false) === true : false;
+  const staff = user ? await getStaffRole() : null;
 
   if (!user) {
     return (
@@ -31,9 +32,9 @@ export async function AccountSlot({
 
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
-      {isAdmin && (
+      {staff && (
         <Link href={`/${locale}/admin`} className="rounded-md border border-white/40 px-2.5 py-1">
-          Admin
+          {staff === "admin" ? "Admin" : "Moderate"}
         </Link>
       )}
       <NotificationsBell href={`/${locale}/account/notifications`} label={notificationsLabel} />

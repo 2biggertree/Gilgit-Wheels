@@ -1,4 +1,5 @@
 import { getLocale } from "../../dictionaries";
+import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { confirmOrder, refundOrder, rejectOrder } from "@/lib/actions/admin";
 import { ActionButton, ErrorNote, btnDanger, btnPlain, btnPrimary } from "@/components/admin/parts";
@@ -30,6 +31,7 @@ const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/[locale]/admin/payments">) {
+  await requireAdmin();
   const [sp, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
   const [{ data: waiting }, { data: recent }] = await Promise.all([
     supabase!.from("orders").select(SELECT).eq("status", "submitted").order("submitted_at"),

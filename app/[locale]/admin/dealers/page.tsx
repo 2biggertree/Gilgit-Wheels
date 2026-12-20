@@ -1,4 +1,5 @@
 import { getLocale } from "../../dictionaries";
+import { requireAdmin } from "@/lib/staff";
 import { getReferenceData } from "@/lib/data";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { createDealer, setDealerVerified } from "@/lib/actions/admin";
@@ -9,6 +10,7 @@ type Dealer = { id: string; slug: string; name: string; verified: boolean; whats
 const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 
 export default async function DealersPage({ searchParams }: PageProps<"/[locale]/admin/dealers">) {
+  await requireAdmin();
   const [sp, locale, supabase, ref] = await Promise.all([searchParams, getLocale(), createSupabaseServer(), getReferenceData()]);
   const { data } = await supabase!
     .from("dealers")

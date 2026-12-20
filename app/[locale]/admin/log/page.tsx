@@ -1,6 +1,8 @@
 import { createSupabaseServer } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/staff";
 
 export default async function LogPage() {
+  await requireAdmin();
   const supabase = await createSupabaseServer();
   const { data } = await supabase!
     .from("admin_log")
