@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/PasswordInput";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
@@ -238,20 +239,13 @@ export function LoginForm({
         </label>
         <label className="block space-y-1">
           <span className="font-medium">{t.passwordLabel}</span>
-          <input
-            type="password"
-            autoComplete={signup ? "new-password" : "current-password"}
-            dir="ltr"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={input}
-          />
+          <PasswordInput value={password} onChange={setPassword} className={input} autoComplete={signup ? "new-password" : "current-password"} showLabel={t.showPassword} hideLabel={t.hidePassword} />
           {signup && <span className="block text-sm text-stone-500">{t.passwordHint}</span>}
         </label>
         {signup && (
           <label className="block space-y-1">
             <span className="font-medium">{t.confirmLabel}</span>
-            <input type="password" autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
+            <PasswordInput value={confirm} onChange={setConfirm} className={input} autoComplete="new-password" showLabel={t.showPassword} hideLabel={t.hidePassword} />
           </label>
         )}
         {!signup && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/PasswordInput";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
@@ -115,14 +116,7 @@ export function NewPasswordForm({ locale, t }: { locale: Locale; t: T }) {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <label className="block space-y-1">
           <span className="font-medium">{t.newLabel}</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            dir="ltr"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={field}
-          />
+          <PasswordInput value={password} onChange={setPassword} className={field} autoComplete="new-password" showLabel={t.showPassword} hideLabel={t.hidePassword} />
           <span className="block text-sm text-stone-500">{t.newHint}</span>
         </label>
         <button type="submit" disabled={busy} className={button}>{busy ? t.working : t.save}</button>
