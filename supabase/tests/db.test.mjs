@@ -445,5 +445,79 @@ await db.exec(`update public.listings set expires_at = now() - interval '1 minut
 await expectOk('an expired ad shows no promotion', 'anon', `select count(*)::int n from public.listings_public where id='${pAd}'`, r => r[0].n === 0);
 await expectOk('and its promotion is paused', null, `select bool_and(paused_at is not null) p from public.promotions where listing_id='${pAd}' and ends_at > now()`, r => r[0].p === true);
 
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+const N = '00000000-0000-0000-0000-000000000015';
+const Q = '00000000-0000-0000-0000-000000000016';
+await db.exec(`insert into auth.users (id, email) values ('${N}', 'n@x.com'), ('${Q}', 'q@x.com'); update public.profiles set whatsapp='+923001230015' where id in ('${N}','${Q}');`);
+const notes = (who, type) => `select type, data from public.notifications where user_id='${who}' ${type ? `and type='${type}'` : ''} order by created_at`;
+const nAd = (await expectOk('seller posts an ad', N, ins(N, 'custom_paid', gilgit, 'NOTE001'), r => r[0].status === 'pending'))[0].id;
+await expectOk('nothing yet', N, notes(N), r => r.length === 0);
+await expectOk('admin approves', C, `update public.listings set status='live' where id='${nAd}' returning status`, r => r[0].status === 'live');
+await expectOk('seller is told the ad is approved', N, notes(N, 'ad_approved'), r => r.length === 1 && r[0].data.listing_id === nAd && /Prado/.test(r[0].data.title));
+await expectOk('nobody else sees it', Q, notes(N), r => r.length === 0);
+await expectOk('anon sees nothing', 'anon', `select count(*)::int n from public.notifications`, r => r[0].n === 0);
+await expectErr('users cannot write notifications', N, `insert into public.notifications (user_id, type) values ('${N}', 'ad_approved')`, 'row-level security');
+await expectErr('users cannot call notify', N, `select public.notify('${N}', 'x', '{}')`, 'permission denied');
+await expectOk('users cannot edit them', N, `update public.notifications set type = 'x' where user_id='${N}' returning id`, r => r.length === 0);
+
+// Favourites: price drop and sold
+await expectOk('buyer favourites the ad', Q, `insert into public.favourites (listing_id) values ('${nAd}') returning listing_id`, r => r.length === 1);
+await expectOk('seller lowers the price (goes back to review)', N, `update public.listings set price_pkr = 7000000 where id='${nAd}' returning status`, r => r[0].status === 'pending');
+await expectOk('no price notice while it is under review', Q, notes(Q, 'fav_price'), r => r.length === 0);
+await expectOk('admin approves the new price', C, `update public.listings set status='live' where id='${nAd}' returning status`, r => r[0].status === 'live');
+await expectOk('buyer hears about the price drop', Q, notes(Q, 'fav_price'), r => r.length === 1 && r[0].data.old === 7600000 && r[0].data.new === 7000000);
+await expectOk('raising the price is silent', C, `update public.listings set price_pkr = 7200000 where id='${nAd}' returning status`, () => true);
+await expectOk('(still one price notice)', Q, notes(Q, 'fav_price'), r => r.length === 1);
+await expectOk('seller marks it sold', N, `update public.listings set status='sold' where id='${nAd}' returning status`, r => r[0].status === 'sold');
+await expectOk('buyer hears it is sold', Q, notes(Q, 'fav_sold'), r => r.length === 1);
+await expectOk('seller is not told about their own sale', N, notes(N, 'fav_sold'), r => r.length === 0);
+
+// Hidden by staff
+const nAd2 = (await expectOk('seller posts a second ad', N, ins(N, 'custom_paid', gilgit, 'NOTE002'), r => r.length === 1))[0].id;
+await expectOk('admin hides it', C, `update public.listings set status='hidden' where id='${nAd2}' returning status`, r => r[0].status === 'hidden');
+await expectOk('seller is told', N, notes(N, 'ad_hidden'), r => r.length === 1);
+
+// Payments
+await db.exec(`update public.listings set status='live' where id='${nAd2}'`);
+const nOrder = await promoOrder(N, 'promo_top', nAd2, 'seller orders a promotion');
+await payAs(N, nOrder);
+await expectOk('admin rejects the payment', C, `select public.reject_order('${nOrder}', 'amount is wrong')`);
+await expectOk('payer is told with the reason', N, notes(N, 'payment_rejected'), r => r.length === 1 && r[0].data.note === 'amount is wrong' && r[0].data.ref);
+await payAs(N, nOrder); await confirm(nOrder);
+await expectOk('payer is told it is confirmed', N, notes(N, 'payment_confirmed'), r => r.length === 1 && r[0].data.product_code === 'promo_top');
+await expectOk('admin refunds', C, `select public.refund_order('${nOrder}', 'x')`);
+await expectOk('payer is told about the refund', N, notes(N, 'payment_refunded'), r => r.length === 1);
+
+// Hourly job: warnings and expiry, once each
+await db.exec(`update public.listings set expires_at = now() + interval '2 days' where id='${nAd2}'`);
+await expectOk('job runs', null, `select public.expire_listings() n`, r => r[0].n === 0);
+await expectOk('seller is warned the ad ends soon', N, notes(N, 'ad_expiring'), r => r.length === 1);
+await db.exec(`select public.expire_listings()`);
+await expectOk('the warning is not repeated', N, notes(N, 'ad_expiring'), r => r.length === 1);
+await db.exec(`update public.listings set expires_at = now() - interval '1 minute' where id='${nAd2}'`);
+await expectOk('the ad expires', null, `select public.expire_listings() n`, r => r[0].n === 1);
+await expectOk('seller is told it expired', N, notes(N, 'ad_expired'), r => r.length === 1);
+await expectOk('promotion nearing its end is flagged', null, `select count(*)::int n from public.notifications where type='promotion_ending'`, () => true);
+
+// Dealer badge
+await db.exec(`insert into public.dealers (owner_id, slug, name, town_id, whatsapp) values ('${Q}', 'q-motors', 'Q Motors', ${gilgit}, '+923001230016')`);
+await expectOk('admin verifies the dealer', C, `update public.dealers set verified = true where owner_id='${Q}' returning verified`, r => r[0].verified === true);
+await expectOk('dealer is told', Q, notes(Q, 'dealer_verified'), r => r.length === 1 && r[0].data.name === 'Q Motors');
+
+// Reading
+await expectOk('unread count', N, `select count(*)::int n from public.notifications where read_at is null`, r => r[0].n >= 5);
+await expectOk('mark all read', N, `select public.mark_notifications_read()`);
+await expectOk('none unread now', N, `select count(*)::int n from public.notifications where read_at is null`, r => r[0].n === 0);
+await expectOk("marking read does not touch other people's", Q, `select count(*)::int n from public.notifications where read_at is null`, r => r[0].n >= 1);
+await expectErr('anon cannot mark read', 'anon', `select public.mark_notifications_read()`, 'permission denied');
+
+// Tidy-up and cascade
+await db.exec(`update public.notifications set created_at = now() - interval '100 days' where user_id='${Q}'; select public.expire_listings();`);
+await expectOk('old notifications are cleared', null, `select count(*)::int n from public.notifications where user_id='${Q}' and created_at < now() - interval '90 days'`, r => r[0].n === 0);
+await db.exec(`delete from public.promotions where listing_id in ('${nAd}','${nAd2}'); delete from public.orders where user_id='${N}'; delete from public.listings where owner_id in ('${N}'); delete from auth.users where id in ('${N}','${Q}')`);
+await expectOk('deleting a user removes their notifications', null, `select count(*)::int n from public.notifications where user_id in ('${N}','${Q}')`, r => r[0].n === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

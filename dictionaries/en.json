@@ -559,5 +559,27 @@
     },
     "notLive": "Only live or waiting ads can be promoted.",
     "back": "Back to My ads"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Nothing yet. We will tell you here when an ad is approved, a payment is checked, or an ad you saved is sold or gets cheaper.",
+    "kinds": {
+      "top": "top placement",
+      "featured": "featured"
+    },
+    "types": {
+      "ad_approved": "Your ad {title} is live.",
+      "ad_hidden": "Your ad {title} was hidden by our team. Contact us if you think this is a mistake.",
+      "ad_expiring": "Your ad {title} ends on {date}. Renew it from My ads to keep it live.",
+      "ad_expired": "Your ad {title} has expired. Renew it from My ads to put it back live.",
+      "fav_sold": "A saved ad was sold: {title}.",
+      "fav_price": "Price dropped on {title}: now {price} (was {old}).",
+      "payment_confirmed": "Your payment {ref} for {product}{where} is confirmed. Thank you!",
+      "payment_rejected": "Your payment {ref} was not accepted: {reason}. You can send the details again.",
+      "payment_refunded": "Your payment {ref} for {product}{where} was refunded.",
+      "promotion_ending": "Your {kind} promotion on {title} ends on {date}.",
+      "plan_ending": "Your {product} dealer plan ends on {date}. Renew to keep your ads and dealer page.",
+      "dealer_verified": "{name} is now a verified dealer."
+    }
   }
 }

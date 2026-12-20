@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import en from "../dictionaries/en.json";
+import ur from "../dictionaries/ur.json";
+import { notificationHref, notificationText, type NotificationRow } from "./notifications";
+
+const row = (type: string, data: Record<string, unknown>): NotificationRow => ({ id: "1", type, data, created_at: "2026-12-20T10:00:00Z", read_at: null });
+const text = (r: NotificationRow, locale: "en" | "ur" = "en") =>
+  notificationText(r, (locale === "en" ? en : ur).notifications.types, locale, { promo_top: "Top placement" }, (locale === "en" ? en : ur).notifications.kinds);
+
+describe("notifications", () => {
+  it("words an approval and a price drop", () => {
+    expect(text(row("ad_approved", { title: "Toyota Prado 2015" }))).toBe("Your ad Toyota Prado 2015 is live.");
+    expect(text(row("fav_price", { title: "Honda Civic 2018", old: 7600000, new: 7000000 }))).toBe("Price dropped on Honda Civic 2018: now 70 lac (was 76 lac).");
+  });
+  it("names the product and ad of a payment", () => {
+    expect(text(row("payment_confirmed", { ref: "GW7K2Q", product_code: "promo_top", title: "Toyota Prado 2015" })))
+      .toBe("Your payment GW7K2Q for Top placement (Toyota Prado 2015) is confirmed. Thank you!");
+    expect(text(row("payment_confirmed", { ref: "GW7K2Q", product_code: "promo_top" }))).toContain("for Top placement is confirmed");
+  });
+  it("has a sentence in both languages for every type, and ignores unknown types", () => {
+    expect(Object.keys(ur.notifications.types).sort()).toEqual(Object.keys(en.notifications.types).sort());
+    expect(text(row("something_new", {}))).toBe("");
+    expect(text(row("ad_approved", { title: "X" }), "ur")).toContain("X");
+  });
+  it("links to the right place", () => {
+    expect(notificationHref(row("ad_approved", { listing_id: "abc" }), "en")).toBe("/en/listing/abc");
+    expect(notificationHref(row("payment_rejected", { order_id: "o1" }), "ur")).toBe("/ur/pay/o1");
+    expect(notificationHref(row("ad_expired", { listing_id: "abc" }), "en")).toBe("/en/my-ads");
+    expect(notificationHref(row("promotion_ending", { listing_id: "abc" }), "en")).toBe("/en/my-ads/abc/promote");
+  });
+});

@@ -1,0 +1,65 @@
+import { fill, type Locale } from "./i18n";
+import { formatPrice } from "./format";
+
+export type NotificationRow = {
+  id: string;
+  type: string;
+  data: Record<string, unknown>;
+  created_at: string;
+  read_at: string | null;
+};
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const date = (v: unknown, locale: Locale) =>
+  typeof v === "string" ? new Date(v).toLocaleDateString(locale === "ur" ? "ur-PK" : "en-GB", { day: "numeric", month: "short" }) : "";
+
+/** The sentence for a notification, in the reader's language. Unknown types read as nothing (they are skipped). */
+export function notificationText(
+  n: NotificationRow,
+  templates: Record<string, string>,
+  locale: Locale,
+  productNames: Record<string, string>,
+  kindNames: Record<string, string>,
+): string {
+  const template = templates[n.type];
+  if (!template) return "";
+  const d = n.data;
+  const product = productNames[str(d.product_code)] ?? str(d.product_code);
+  const title = str(d.title);
+  return fill(template, {
+    title,
+    date: date(d.expires_at ?? d.ends_at, locale),
+    price: typeof d.new === "number" ? formatPrice(d.new, locale) : "",
+    old: typeof d.old === "number" ? formatPrice(d.old, locale) : "",
+    ref: str(d.ref),
+    product,
+    where: title ? ` (${title})` : "",
+    reason: str(d.note),
+    kind: kindNames[str(d.kind)] ?? str(d.kind),
+    name: str(d.name),
+  });
+}
+
+/** Where tapping a notification goes. */
+export function notificationHref(n: NotificationRow, locale: Locale): string {
+  const id = str(n.data.listing_id);
+  const base = `/${locale}`;
+  switch (n.type) {
+    case "ad_approved":
+    case "fav_sold":
+    case "fav_price":
+      return id ? `${base}/listing/${id}` : `${base}/my-ads`;
+    case "ad_hidden":
+    case "ad_expiring":
+    case "ad_expired":
+      return `${base}/my-ads`;
+    case "promotion_ending":
+      return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
+    case "payment_confirmed":
+    case "payment_rejected":
+    case "payment_refunded":
+      return n.data.order_id ? `${base}/pay/${str(n.data.order_id)}` : `${base}/account/payments`;
+    default:
+      return `${base}/account/dealer`;
+  }
+}

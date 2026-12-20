@@ -107,11 +107,14 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       </section>
 
       <section className="grid grid-cols-2 gap-3">
+        <Link href={`/${locale}/account/notifications`} className="col-span-2 rounded-lg border border-stone-200 bg-white p-4 text-center font-semibold">
+          🔔 {t.notifications.title}
+        </Link>
         <Link href={`/${locale}/account/favourites`} className="rounded-lg border border-stone-200 bg-white p-4 text-center font-semibold">
           ♥ {t.saved.favourites.title}
         </Link>
         <Link href={`/${locale}/account/searches`} className="rounded-lg border border-stone-200 bg-white p-4 text-center font-semibold">
-          🔔 {t.saved.searches.title}
+          🔎 {t.saved.searches.title}
         </Link>
       </section>
 
