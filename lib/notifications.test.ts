@@ -27,6 +27,12 @@ describe("notifications", () => {
       .toBe("Your ad Honda Civic 2018 was not approved. The photos need to be better (clear, the whole vehicle in the first one). First photo is blurry. You can fix it and send it again.");
     expect(text(row("ad_rejected", { title: "X", code: "other" }))).toContain("Your ad was not approved.");
   });
+  it("tells the buyer about new ads on a saved search", () => {
+    const r = row("search_alert", { name: "Prado under 80 lac", count: 3, query: "make=toyota&priceMax=80", listing_id: "abc" });
+    expect(text(r)).toBe("New on your saved search Prado under 80 lac: 3.");
+    expect(notificationHref(r, "en")).toBe("/en/search?make=toyota&priceMax=80");
+    expect(notificationHref(row("search_alert", { name: "All", count: 1, query: "" }), "ur")).toBe("/ur/search");
+  });
   it("links to the right place", () => {
     expect(notificationHref(row("ad_approved", { listing_id: "abc" }), "en")).toBe("/en/listing/abc");
     expect(notificationHref(row("payment_rejected", { order_id: "o1" }), "ur")).toBe("/ur/pay/o1");

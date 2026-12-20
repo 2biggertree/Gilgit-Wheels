@@ -546,7 +546,8 @@
         "INVALID": "Give this search a name.",
         "SEARCH_LIMIT": "You can save up to 10 searches. Delete one first.",
         "GENERIC": "Something went wrong. Please try again."
-      }
+      },
+      "alertNote": "You get an alert in the bell when new ads match a saved search."
     }
   },
   "promote": {
@@ -594,7 +595,8 @@
       "promotion_ending": "Your {kind} promotion on {title} ends on {date}.",
       "plan_ending": "Your {product} dealer plan ends on {date}. Renew to keep your ads and dealer page.",
       "dealer_verified": "{name} is now a verified dealer.",
-      "ad_rejected": "Your ad {title} was not approved. {reason} You can fix it and send it again."
+      "ad_rejected": "Your ad {title} was not approved. {reason} You can fix it and send it again.",
+      "search_alert": "New on your saved search {name}: {count}."
     }
   },
   "reviewReasons": {
