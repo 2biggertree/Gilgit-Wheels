@@ -687,7 +687,6 @@
     "result": "Result",
     "file": "File {n}"
   },
-<<<<<<< HEAD
   "priceGuide": {
     "title": "Price guide",
     "intro": "What cars like yours are really selling for in the north: pick a make, model and year.",
@@ -708,7 +707,7 @@
     "basis": "From {n} similar ads in the last 180 days.",
     "basisNcp": "From {n} similar NCP ads in the last 180 days.",
     "more": "Price guide"
-=======
+  },
   "claim": {
     "title": "Take over your ad",
     "loginFirst": "Log in or create an account to take over this ad.",
@@ -723,6 +722,5 @@
       "BANNED": "Your account cannot do this.",
       "GENERIC": "Something went wrong. Please try again."
     }
->>>>>>> origin/main
   }
 }
