@@ -31,6 +31,21 @@ const migrations = readdirSync(`${root}/supabase/migrations`).filter((f) => f.en
 for (const f of migrations) await db.exec(readFileSync(`${root}/supabase/migrations/${f}`, 'utf8'));
 await db.exec(readFileSync(`${root}/supabase/seed.sql`, 'utf8'));
 
+// Ads are paid now. Most tests are about other rules, so unless a test sets gw.test_unpaid they post as if the fee
+// were settled: a test-only trigger (it runs after listings_guard) marks the ad exempt and lets verified dealers go live.
+await db.exec(`
+create function public.zz_test_free() returns trigger language plpgsql as $$
+begin
+  if new.fee_status = 'unpaid' and coalesce(current_setting('gw.test_unpaid', true), '') <> '1' then
+    new.fee_status := 'exempt';
+    if exists (select 1 from public.dealers d where d.id = new.dealer_id and d.verified) then
+      new.status := 'live'; new.published_at := now(); new.expires_at := now() + interval '60 days'; new.live_price_pkr := new.price_pkr;
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger zz_test_free before insert on public.listings for each row execute function public.zz_test_free();`);
+
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
 const C = '00000000-0000-0000-0000-00000000000c';
@@ -625,6 +640,42 @@ const info2 = (await expectOk('and the other way round', MV, `select public.list
 await expectOk('(the different photo is not matched, and there is no chassis clash)', null, `select 1`, () => info2.photos.length === 2 && !info2.photos.find((x) => x.distance > 3) && info2.chassis.length === 0);
 await expectErr('only moderators can ask', V, `select public.listing_review_info('${v2}')`, 'FORBIDDEN');
 await expectErr('anon cannot ask', 'anon', `select public.listing_review_info('${v2}')`, 'permission denied');
+
+// ---------------------------------------------------------------------------
+// Paid ads: every new ad pays a fee by price band and only enters review once an admin confirms the payment.
+// ---------------------------------------------------------------------------
+const X = '00000000-0000-0000-0000-00000000001d';
+await db.exec(`insert into auth.users (id, phone) values ('${X}','923004444444'); update public.profiles set whatsapp='+923001234500' where id='${X}'; set gw.test_unpaid = '1'`);
+const feeOf = (price) => `select public.ad_fee_for(${price}) f`;
+for (const [price, fee] of [[500000, 500], [999999, 500], [1000000, 650], [1999999, 650], [2000000, 800], [3999999, 800], [4000000, 999], [90000000, 999]]) {
+  await expectOk(`fee for Rs ${price} is ${fee}`, null, feeOf(price), r => r[0].f === fee);
+}
+const fee1 = (await expectOk('private seller posts an ad', X, ins(X, 'custom_paid', gilgit, 'FEE0001').replace('7600000', '700000'), r => r[0].status === 'pending'))[0].id;
+await expectOk('it is marked unpaid', null, `select fee_status from public.listings where id='${fee1}'`, r => r[0].fee_status === 'unpaid');
+await expectErr('an admin cannot approve an unpaid ad', C, `update public.listings set status='live' where id='${fee1}'`, 'FEE_UNPAID');
+await expectOk('the seller cannot mark it paid', X, `update public.listings set fee_status='paid', description='x' where id='${fee1}' returning fee_status`, r => r[0].fee_status === 'unpaid');
+await expectErr('nobody else can pay for it', G, `select public.create_order('ad_fee', '${fee1}')`, 'NOT_FOUND');
+const fo = await expectOk('seller starts the fee order: Rs 500', X, `select public.create_order('ad_fee', '${fee1}') id`, r => !!r[0].id);
+const feeOrder = fo[0].id;
+await expectOk('the order is for Rs 500', null, `select amount_pkr from public.orders where id='${feeOrder}'`, r => r[0].amount_pkr === 500);
+await expectOk('a dearer car re-prices the same open order', X, `update public.listings set price_pkr = 1500000 where id='${fee1}'`);
+await expectOk('same order, now Rs 650', X, `select public.create_order('ad_fee', '${fee1}') id`, r => r[0].id === feeOrder);
+await expectOk('amount follows the price band', null, `select amount_pkr from public.orders where id='${feeOrder}'`, r => r[0].amount_pkr === 650);
+await expectOk('seller says they paid into NayaPay', X, pay(feeOrder, 'TXN987654', 'null', 'NayaPay'));
+await expectOk('still unpaid (and out of review) until confirmed', null, `select fee_status, status from public.listings where id='${fee1}'`, r => r[0].fee_status === 'unpaid' && r[0].status === 'pending');
+await expectOk('admin confirms the payment', C, `select public.confirm_order('${feeOrder}')`);
+await expectOk('ad is paid and waits in review', null, `select fee_status, fee_paid_pkr, status from public.listings where id='${fee1}'`, r => r[0].fee_status === 'paid' && r[0].fee_paid_pkr === 650 && r[0].status === 'pending');
+await expectErr('a paid ad cannot be paid twice', X, `select public.create_order('ad_fee', '${fee1}')`, 'NOT_FOUND');
+await expectErr('raising the price into a dearer band is refused', X, `update public.listings set price_pkr = 5000000 where id='${fee1}'`, 'FEE_TIER');
+await expectOk('lowering the price is fine', X, `update public.listings set price_pkr = 900000 where id='${fee1}'`);
+await expectOk('admin approves the paid ad', C, `update public.listings set status='live' where id='${fee1}'`);
+await expectOk('it is public', 'anon', `select count(*)::int n from public.listings_public where id='${fee1}'`, r => r[0].n === 1);
+await expectOk('admin refunds the fee', C, `select public.refund_order('${feeOrder}', 'test')`);
+await expectOk('the ad waits for payment again', null, `select fee_status, status from public.listings where id='${fee1}'`, r => r[0].fee_status === 'unpaid' && r[0].status === 'pending');
+await expectOk('staff post free', null, `select public.ad_fee_waived('${C}') w`, r => r[0].w === true);
+await expectOk('a private seller is not waived', null, `select public.ad_fee_waived('${X}') w`, r => r[0].w === false);
+await expectOk('older ads stay free', null, `select count(*)::int n from public.listings where fee_status = 'unpaid' and id <> '${fee1}' and owner_id <> '${X}'`, r => r[0].n === 0);
+await db.exec(`reset gw.test_unpaid`);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

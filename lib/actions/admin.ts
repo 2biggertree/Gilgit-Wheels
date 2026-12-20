@@ -257,10 +257,23 @@ export async function saveSettings(form: FormData) {
     if (accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) back(form, `Two accounts are called ${name}. Give them different names.`);
     accounts.push({ name, title: clean(form, `acc_title_${i}`), number });
   }
+  // Fee bands: four rows, prices ascending, the last one has no limit.
+  const tiers: { below?: number; fee: number }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const fee = z.coerce.number().int().min(0).max(1_000_000).safeParse(form.get(`tier_fee_${i}`));
+    if (!fee.success) back(form, "Check the ad fees: whole rupees, 0 or more.");
+    if (i === 3) { tiers.push({ fee: fee.data }); break; }
+    const below = z.coerce.number().positive().max(100000).safeParse(form.get(`tier_below_${i}`));
+    if (!below.success) back(form, "Check the prices in the fee bands (in lac).");
+    const pkr = Math.round(below.data * 100000);
+    if (i > 0 && pkr <= (tiers[i - 1].below ?? 0)) back(form, "Fee band prices must go up from the first to the last.");
+    tiers.push({ below: pkr, fee: fee.data });
+  }
   const { error } = await supabase.from("settings").upsert([
     { key: "free_ad_limit", value: free.data },
     { key: "order_expiry_hours", value: hours.data },
     { key: "payment_accounts", value: accounts },
+    { key: "ad_fee_tiers", value: tiers },
   ]);
   if (error) back(form, error.message);
   updateTag(TAGS.listings); // the free limit decides which ads are shown

@@ -4,6 +4,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { saveProduct, saveSettings } from "@/lib/actions/admin";
 import { ErrorNote, btnPrimary } from "@/components/admin/parts";
 import { MAX_ACCOUNTS, parseAccounts } from "@/lib/plans";
+import { parseTiers } from "@/lib/fees";
 
 const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 
@@ -22,11 +23,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[locale
   const [sp, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
   const [{ data: settings }, { data: products }] = await Promise.all([
     supabase!.from("settings").select("key, value"),
-    supabase!.from("products").select("code, name_en, price_pkr, duration_days, listing_limit").order("sort"),
+    supabase!.from("products").select("code, name_en, price_pkr, duration_days, listing_limit").neq("kind", "listing_fee").order("sort"),
   ]);
   const get = (key: string) => settings?.find((s) => s.key === key)?.value;
   const accounts = parseAccounts(get("payment_accounts"));
   const slots = [...accounts, ...Array.from({ length: 2 }, () => ({ name: "", title: "", number: "" }))].slice(0, MAX_ACCOUNTS);
+  const tiers = parseTiers(get("ad_fee_tiers"));
   const returnTo = `/${locale}/admin/settings`;
 
   return (
@@ -47,6 +49,20 @@ export default async function SettingsPage({ searchParams }: PageProps<"/[locale
             <Field label="Number or IBAN" name={`acc_number_${i}`} value={a.number} />
           </fieldset>
         ))}
+        <h2 className="pt-2 font-semibold">Fee for a new ad</h2>
+        <p className="text-sm text-stone-500">Every new ad pays by the car&apos;s price (dealers on a running plan and staff pay nothing). Prices are in lac. Existing ads are not affected.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {tiers.map((tier, i) => (
+            <div key={i} className="grid grid-cols-2 gap-3 rounded-lg border border-stone-200 p-3">
+              {tier.below === null ? (
+                <p className="self-end pb-2 text-sm font-medium text-stone-600">Anything higher</p>
+              ) : (
+                <Field label="Price below (lac)" name={`tier_below_${i}`} type="number" value={tier.below / 100000} />
+              )}
+              <Field label="Fee (Rs)" name={`tier_fee_${i}`} type="number" value={tier.fee} />
+            </div>
+          ))}
+        </div>
         <h2 className="pt-2 font-semibold">Limits</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Free active ads per seller" name="free_ad_limit" type="number" value={Number(get("free_ad_limit") ?? 3)} hint="Also the limit for a dealer without a plan." />

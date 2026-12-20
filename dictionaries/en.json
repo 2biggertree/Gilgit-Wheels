@@ -150,7 +150,8 @@
     "kinds": {
       "car": "Cars",
       "bike": "Motorbikes"
-    }
+    },
+    "feeNote": "Posting fee: {fee}. After you submit you pay by JazzCash, NayaPay or bank; once we confirm your payment the ad goes to review."
   },
   "errors": {
     "NOT_SIGNED_IN": "Please log in again.",
@@ -166,7 +167,8 @@
     "GENERIC": "Something went wrong. Please try again.",
     "UPLOAD": "A photo failed to upload. Check your connection and try again.",
     "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan).",
-    "RENEW_NOT_ALLOWED": "This ad can only be renewed in its last 7 days or after it expires."
+    "RENEW_NOT_ALLOWED": "This ad can only be renewed in its last 7 days or after it expires.",
+    "FEE_TIER": "You paid the posting fee for a lower price. Keep the price lower, or post a new ad."
   },
   "listing": {
     "price": "Price",
@@ -222,7 +224,13 @@
     "expiresToday": "Expires today. Renew to keep it live.",
     "expiresIn": "Expires in {n} days. Renew to keep it live.",
     "promote": "Promote",
-    "rejectedFix": "Fix what is listed and save the ad to send it for review again."
+    "rejectedFix": "Fix what is listed and save the ad to send it for review again.",
+    "feeNeeded": "Payment needed",
+    "feeChecking": "Payment being checked",
+    "feeNeededNote": "Pay the {fee} posting fee so your ad can be reviewed. Until then it is not shown.",
+    "feeCheckingNote": "We have your payment details and are checking them. Your ad goes to review once we confirm.",
+    "payFee": "Pay {fee}",
+    "viewPayment": "View payment"
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",

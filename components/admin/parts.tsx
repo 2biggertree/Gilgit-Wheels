@@ -16,6 +16,7 @@ export const TONE: Record<ListingStatus, string> = {
 export type AdminListing = {
   id: string;
   status: ListingStatus;
+  fee_status: "unpaid" | "paid" | "exempt";
   year: number;
   variant: string | null;
   price_pkr: number;
@@ -31,7 +32,7 @@ export type AdminListing = {
 };
 
 export const LISTING_SELECT =
-  "id, status, year, variant, price_pkr, description, chassis_no, paperwork_status, created_at, " +
+  "id, status, fee_status, year, variant, price_pkr, description, chassis_no, paperwork_status, created_at, " +
   "makes(name), models(name), towns(name_en), profiles!listings_owner_id_fkey(email, whatsapp, phone, banned), listing_photos(thumb_path, position)";
 
 export const btn = "rounded-md px-3 py-1.5 text-sm font-semibold disabled:opacity-60";
@@ -105,7 +106,7 @@ export function AdminListingRow({
           {l.chassis_no && <p className="font-mono text-xs text-stone-500">{l.chassis_no}</p>}
           <p className="text-xs text-stone-400">{new Date(l.created_at).toLocaleString("en-PK")}</p>
         </div>
-        <span className={`h-fit rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[l.status]}`}>{l.status}</span>
+        <span className={`h-fit rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[l.status]}`}>{l.status}{l.status === "pending" && l.fee_status === "unpaid" ? " · fee unpaid" : ""}</span>
       </div>
       {l.description && <p className="whitespace-pre-line text-sm text-stone-700" dir="auto">{l.description}</p>}
       {children && <div className="flex flex-wrap gap-2">{children}</div>}

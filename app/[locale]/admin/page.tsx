@@ -14,7 +14,7 @@ const REVIEW_SELECT =
 export default async function QueuePage({ searchParams }: PageProps<"/[locale]/admin">) {
   const [{ error }, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
   const [{ data }, { data: plans }] = await Promise.all([
-    supabase!.from("listings").select(REVIEW_SELECT).eq("status", "pending").order("created_at"),
+    supabase!.from("listings").select(REVIEW_SELECT).eq("status", "pending").neq("fee_status", "unpaid").order("created_at"),
     supabase!.from("active_dealers").select("dealer_id"),
   ]);
   const planDealers = new Set((plans ?? []).map((p) => p.dealer_id as string));

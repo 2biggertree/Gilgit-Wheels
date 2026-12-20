@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "../dictionaries";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
-import { daysUntil, formatPrice, photoUrl } from "@/lib/format";
+import { daysUntil, formatPrice, formatRupees, photoUrl } from "@/lib/format";
 import { fill } from "@/lib/i18n";
 import { LoginPrompt } from "@/components/LoginPrompt";
+import { PayFeeButton } from "@/components/PayFeeButton";
+import { feeFor, parseTiers } from "@/lib/fees";
 import { MyAdActions } from "@/components/MyAdActions";
 import { MyAdRow } from "@/components/MyAdRow";
 import type { ListingStatus } from "@/lib/types";
@@ -32,6 +34,7 @@ export default async function MyAdsPage() {
 type Row = {
   id: string;
   status: ListingStatus;
+  fee_status: "unpaid" | "paid" | "exempt";
   year: number;
   variant: string | null;
   price_pkr: number;
@@ -60,7 +63,7 @@ async function MyAdsList() {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase!
     .from("listings")
-    .select("id, status, year, variant, price_pkr, expires_at, rejection_code, rejection_note, makes(name), models(name), listing_photos(thumb_path, position)")
+    .select("id, status, fee_status, year, variant, price_pkr, expires_at, rejection_code, rejection_note, makes(name), models(name), listing_photos(thumb_path, position)")
     .eq("owner_id", user.id)
     .neq("status", "deleted")
     .order("created_at", { ascending: false })
@@ -69,6 +72,17 @@ async function MyAdsList() {
 
   const { data: hiddenRows } = await supabase!.from("my_hidden_ads").select("listing_id");
   const overLimit = new Set((hiddenRows ?? []).map((r) => r.listing_id as string));
+
+  // Ads still waiting for their fee: is a payment already with us, or does the seller still have to pay?
+  const unpaidIds = data.filter((a) => a.status === "pending" && a.fee_status === "unpaid").map((a) => a.id);
+  const [{ data: feeOrders }, { data: tierSetting }] = unpaidIds.length
+    ? await Promise.all([
+        supabase!.from("orders").select("id, listing_id").eq("product_code", "ad_fee").eq("status", "submitted").in("listing_id", unpaidIds),
+        supabase!.from("settings").select("value").eq("key", "ad_fee_tiers").maybeSingle(),
+      ])
+    : [{ data: [] }, { data: null }];
+  const checking = new Map((feeOrders ?? []).map((o) => [o.listing_id as string, o.id as string]));
+  const tiers = parseTiers(tierSetting?.value);
 
   const postLink = (
     <Link href={`/${locale}/post`} className="inline-block rounded-lg bg-brand px-4 py-2 font-semibold text-white">
@@ -94,6 +108,8 @@ async function MyAdsList() {
           const daysLeft = ad.status === "live" && ad.expires_at
             ? daysUntil(ad.expires_at)
             : null;
+          const unpaid = ad.status === "pending" && ad.fee_status === "unpaid";
+          const checkingOrder = checking.get(ad.id);
           const title = [ad.makes?.name, ad.models?.name, ad.variant, ad.year].filter(Boolean).join(" ");
           return (
             <MyAdRow
@@ -101,9 +117,19 @@ async function MyAdsList() {
               thumb={cover ? photoUrl(cover.thumb_path) : undefined}
               title={title}
               price={formatPrice(ad.price_pkr, locale)}
-              status={overLimit.has(ad.id) ? t.myAds.planHidden : t.myAds.status[ad.status]}
-              tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : STATUS_TONE[ad.status]}
+              status={overLimit.has(ad.id) ? t.myAds.planHidden : unpaid ? (checkingOrder ? t.myAds.feeChecking : t.myAds.feeNeeded) : t.myAds.status[ad.status]}
+              tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : unpaid && checkingOrder ? "bg-sky-100 text-sky-900" : STATUS_TONE[ad.status]}
             >
+              {unpaid && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="w-full text-sm text-amber-900">{checkingOrder ? t.myAds.feeCheckingNote : fill(t.myAds.feeNeededNote, { fee: formatRupees(feeFor(ad.price_pkr, tiers)) })}</p>
+                  {checkingOrder ? (
+                    <Link href={`/${locale}/pay/${checkingOrder}`} className="rounded-lg border border-brand px-4 py-2 font-semibold text-brand">{t.myAds.viewPayment}</Link>
+                  ) : (
+                    <PayFeeButton listingId={ad.id} locale={locale} label={fill(t.myAds.payFee, { fee: formatRupees(feeFor(ad.price_pkr, tiers)) })} error={t.errors.GENERIC} />
+                  )}
+                </div>
+              )}
               {ad.status === "rejected" && (
                 <div role="status" className="space-y-0.5 rounded-md bg-red-50 px-3 py-2 text-sm text-red-900">
                   <p className="font-medium">{(ad.rejection_code && t.reviewReasons[ad.rejection_code as keyof typeof t.reviewReasons]) || t.reviewReasons.other}</p>
