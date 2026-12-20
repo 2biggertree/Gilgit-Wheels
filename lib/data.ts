@@ -196,3 +196,18 @@ export async function getSitemapData(): Promise<{ listings: { id: string; update
   if (dealers.error) throw dealers.error;
   return { listings: listings.data ?? [], dealers: dealers.data ?? [] };
 }
+
+export type PriceGuideRow = { ncp: boolean; low: number; median: number; high: number; n: number };
+
+/** The price guide groups (NCP and not) for a model and year. A group exists only when it has at least 5 ads. Rebuilt nightly. */
+export async function getPriceGuide(modelId: number, year: number): Promise<PriceGuideRow[]> {
+  "use cache";
+  cacheTag(TAGS.listings);
+  cacheLife("hours");
+
+  const db = createSupabasePublic();
+  if (!db || !Number.isInteger(modelId) || !Number.isInteger(year)) return [];
+  const { data, error } = await db.from("price_guide").select("ncp, low, median, high, n").eq("model_id", modelId).eq("year", year);
+  if (error) throw error;
+  return (data ?? []) as PriceGuideRow[];
+}

@@ -256,7 +256,8 @@
   "footer": {
     "tagline": "The car and bike marketplace for the north.",
     "terms": "Terms",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "priceGuide": "Price guide"
   },
   "search": {
     "title": "Find a vehicle",
@@ -686,6 +687,28 @@
     "result": "Result",
     "file": "File {n}"
   },
+<<<<<<< HEAD
+  "priceGuide": {
+    "title": "Price guide",
+    "intro": "What cars like yours are really selling for in the north: pick a make, model and year.",
+    "make": "Make",
+    "model": "Model",
+    "year": "Year",
+    "choose": "Choose…",
+    "next": "Next",
+    "show": "Show prices",
+    "groupCustom": "Custom-paid and registered cars",
+    "groupNcp": "NCP cars",
+    "range": "Rs {range}",
+    "median": "Middle price {median}, from {n} ads",
+    "notEnough": "Not enough data yet.",
+    "method": "The typical range is the middle half of prices of live and sold ads from the last 180 days for this model and the year before and after. It is shown only with at least 5 ads, and updated every night.",
+    "seeAds": "See {car} ads",
+    "box": "Typical price for this model and year: Rs {range}",
+    "basis": "From {n} similar ads in the last 180 days.",
+    "basisNcp": "From {n} similar NCP ads in the last 180 days.",
+    "more": "Price guide"
+=======
   "claim": {
     "title": "Take over your ad",
     "loginFirst": "Log in or create an account to take over this ad.",
@@ -700,5 +723,6 @@
       "BANNED": "Your account cannot do this.",
       "GENERIC": "Something went wrong. Please try again."
     }
+>>>>>>> origin/main
   }
 }

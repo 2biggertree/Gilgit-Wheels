@@ -789,6 +789,33 @@ await expectOk('refund cancels an open request', null, `select 1`, async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Price guide
+// ---------------------------------------------------------------------------
+const PG = '00000000-0000-0000-0000-000000000026';
+await db.exec(`insert into auth.users (id, phone) values ('${PG}','923008888881')`);
+const pgModel = (await db.query(`select id from public.models where slug='corolla' limit 1`)).rows[0]?.id ?? civic;
+const pgMake = (await db.query(`select make_id from public.models where id=${pgModel}`)).rows[0].make_id;
+// 7 not-NCP ads over 2014-2016 at 40..70 lac, 5 NCP ads of 2015, one too-old ad, one expired ad, 4 NCP-free sold ads of another model
+const pgAd = (year, price, paper, status = 'live', ageDays = 5, model = pgModel, make = pgMake) => db.query(
+  `insert into public.listings (owner_id, make_id, model_id, year, fuel, transmission, body_type, drive, price_pkr, town_id, paperwork_status, registration_area, status, published_at, expires_at)
+   values ('${PG}', ${make}, ${model}, ${year}, 'petrol', 'automatic', 'sedan', '2wd', ${price}, ${gilgit}, '${paper}', 'gb', '${status}', now() - interval '${ageDays} days', now() + interval '30 days')`);
+for (const [y, p] of [[2014, 4000000], [2014, 4500000], [2015, 5000000], [2015, 5500000], [2016, 6000000], [2016, 6500000], [2015, 7000000]]) await pgAd(y, p, 'custom_paid');
+await pgAd(2015, 9000000, 'custom_paid', 'live', 200);   // older than 180 days
+await pgAd(2015, 9500000, 'custom_paid', 'expired');     // not live or sold
+await pgAd(2012, 1000000, 'custom_paid');                // two years away
+await pgAd(2015, 2000000, 'custom_paid', 'sold', 30);    // sold ads count
+for (const p of [3000000, 3100000, 3200000, 3300000, 3400000]) await pgAd(2015, p, 'ncp_profiled');
+await expectOk('the nightly job builds the guide', null, `select public.refresh_price_guide() n`, r => r[0].n > 0);
+const pgRow = async (year, ncp) => (await db.query(`select low, median, high, n from public.price_guide where model_id=${pgModel} and year=${year} and ncp=${ncp}`)).rows[0];
+await expectOk('2015 custom-paid: 8 ads within one year (the old, expired and far ads are left out; the sold one counts)', null, `select 1`, async () => (await pgRow(2015, false)).n === 8);
+await expectOk('its range is the middle half', null, `select 1`, async () => { const r = await pgRow(2015, false); return Number(r.low) === 4375000 && Number(r.median) === 5250000 && Number(r.high) === 6125000; });
+await expectOk('2013 reaches 2014 ads but there are only 2 of them (nothing stored)', null, `select 1`, async () => (await pgRow(2013, false)) === undefined);
+await expectOk('NCP is a separate group with exactly 5 ads', null, `select 1`, async () => { const r = await pgRow(2015, true); return r.n === 5 && Number(r.median) === 3200000; });
+await expectOk('NCP has no 2012 row (too few)', null, `select 1`, async () => (await pgRow(2012, true)) === undefined);
+await expectOk('anyone can read the guide', 'anon', `select count(*)::int n from public.price_guide`, r => r[0].n > 0);
+await expectErr('nobody can write it', PG, `insert into public.price_guide values (${pgModel}, 1999, false, 1, 2, 3, 9)`, 'row-level security');
+await expectErr('nor run the job', PG, `select public.refresh_price_guide()`, 'permission denied');
+
 // Assisted listing: staff post for a seller, the seller claims the ad
 // ---------------------------------------------------------------------------
 const SA = '00000000-0000-0000-0000-000000000023'; // seller who claims
