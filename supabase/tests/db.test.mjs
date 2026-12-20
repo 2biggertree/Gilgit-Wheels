@@ -68,7 +68,7 @@ async function as(who, sql) {
 async function expectOk(name, who, sql, check) {
   try {
     const r = await as(who, sql);
-    const ok = check ? check(r.rows) : true;
+    const ok = check ? await check(r.rows) : true;
     if (ok) pass++; else fail++;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' -> ' + JSON.stringify(r.rows)}`);
     return r.rows;
@@ -724,6 +724,69 @@ await db.query(`select public.alert_saved_searches()`);
 await expectOk('no alert for the banned buyer', null, `select 1`, async () => (await mine()).length === 8);
 await expectErr('buyers cannot run the job', Y, `select public.alert_saved_searches()`, 'permission denied');
 await expectOk('url parameters read', null, `select public.search_param('a=1&q=land+cruiser%20x&b=2', 'q') q`, r => r[0].q === 'land cruiser x');
+
+// ---------------------------------------------------------------------------
+// Inspection and paperwork-check requests
+// ---------------------------------------------------------------------------
+const S1 = '00000000-0000-0000-0000-000000000020'; // seller
+const B1 = '00000000-0000-0000-0000-000000000021'; // buyer
+const MD = '00000000-0000-0000-0000-000000000022'; // moderator
+await db.exec(`insert into auth.users (id, phone) values ('${S1}','923006666661'),('${B1}','923006666662'),('${MD}','923006666663');
+               update public.profiles set whatsapp='+923001234502' where id='${S1}';
+               update public.profiles set role='moderator' where id='${MD}'`);
+const chkAd = (await expectOk('seller has a live ad', S1, ins(S1, 'custom_paid', gilgit, 'CHECK001'), r => r[0].status === 'pending'))[0].id;
+await expectOk('it is not public yet', null, `select count(*)::int n from public.listings_public where id='${chkAd}'`, r => r[0].n === 0);
+const date = (d) => `current_date + ${d}`;
+await expectErr('cannot ask about an ad that is not live', B1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'morning')`, 'NOT_FOUND');
+await expectOk('admin approves the ad', C, `update public.listings set status='live' where id='${chkAd}'`);
+await expectErr('anon cannot ask', 'anon', `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'morning')`, 'permission denied');
+await expectErr('the owner cannot ask about their own ad', S1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'morning')`, 'OWN_AD');
+await expectErr('a date in the past is refused', B1, `select public.request_check('${chkAd}', 'inspection', ${date(-1)}, 'morning')`, 'INVALID');
+await expectErr('a date too far away is refused', B1, `select public.request_check('${chkAd}', 'inspection', ${date(60)}, 'morning')`, 'INVALID');
+await expectErr('contact time must be one of the three', B1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'midnight')`, 'INVALID');
+await expectErr('service must be known', B1, `select public.request_check('${chkAd}', 'wash', ${date(3)}, 'morning')`, 'INVALID');
+await expectErr('checks cannot be ordered the ordinary way', S1, `select public.create_order('check_inspection', '${chkAd}')`, 'INVALID');
+const insp = (await expectOk('buyer asks for an inspection', B1, `select public.request_check('${chkAd}', 'inspection', ${date(3)}, 'afternoon', 'Please check the engine') id`, r => !!r[0].id))[0].id;
+await expectOk('the order is Rs 3,000', null, `select amount_pkr, product_code from public.orders where id='${insp}'`, r => r[0].amount_pkr === 3000 && r[0].product_code === 'check_inspection');
+await expectOk('asking again reuses the order', B1, `select public.request_check('${chkAd}', 'inspection', ${date(5)}, 'evening') id`, r => r[0].id === insp);
+await expectOk('details were updated', B1, `select preferred_date = current_date + 5 as d, contact_time from public.check_requests where order_id='${insp}'`, r => r[0].d === true && r[0].contact_time === 'evening');
+const pap = (await expectOk('and a paperwork check', B1, `select public.request_check('${chkAd}', 'paperwork', ${date(2)}, 'morning') id`, r => !!r[0].id))[0].id;
+await expectOk('paperwork is Rs 1,500', null, `select amount_pkr from public.orders where id='${pap}'`, r => r[0].amount_pkr === 1500);
+await expectOk('requests wait for payment', null, `select count(*)::int n from public.check_requests where status='awaiting_payment'`, r => r[0].n === 2);
+await expectOk('nobody else sees the request', S1, `select count(*)::int n from public.check_requests`, r => r[0].n === 0);
+await expectOk('the buyer sees their requests', B1, `select count(*)::int n from public.check_requests`, r => r[0].n === 2);
+await expectOk('buyer pays', B1, pay(insp, 'TXN555555', 'null', 'NayaPay'));
+await expectOk('admin confirms the payment', C, `select public.confirm_order('${insp}')`);
+await expectOk('the request is now paid', null, `select status from public.check_requests where order_id='${insp}'`, r => r[0].status === 'paid');
+await expectOk('the seller is told about the inspection', S1, `select data->>'title' t from public.notifications where type='check_requested'`, r => r.length === 1);
+await expectErr('the buyer cannot assign', B1, `select public.assign_check((select id from public.check_requests where order_id='${insp}'), 'Ali Motors', ${date(4)})`, 'FORBIDDEN');
+await expectErr('assign needs a partner name', MD, `select public.assign_check((select id from public.check_requests where order_id='${insp}'), ' ', ${date(4)})`, 'INVALID');
+await expectErr('an unpaid request cannot be assigned', MD, `select public.assign_check((select id from public.check_requests where order_id='${pap}'), 'Ali Motors', ${date(4)})`, 'ORDER_STATE');
+await expectOk('a moderator assigns it', MD, `select public.assign_check((select id from public.check_requests where order_id='${insp}'), 'Ali Motors', ${date(4)})`);
+await expectOk('the buyer is told', B1, `select 1 from public.notifications where type='check_assigned'`, r => r.length === 1);
+const reqId = (await db.query(`select id from public.check_requests where order_id='${insp}'`)).rows[0].id;
+await expectErr('closing needs a written result', MD, `select public.close_check('${reqId}', '', '{}')`, 'INVALID');
+await expectErr('files must belong to the request', MD, `select public.close_check('${reqId}', 'Engine fine', array['${S1}/x.pdf'])`, 'INVALID');
+await expectErr('the buyer cannot close', B1, `select public.close_check('${reqId}', 'Engine fine')`, 'FORBIDDEN');
+await expectOk('a moderator closes it with the result', MD, `select public.close_check('${reqId}', 'Engine and gearbox fine. Minor rust on the left door.', array['${reqId}/report.pdf'])`);
+await expectOk('the buyer reads the result', B1, `select result_text, result_files from public.check_requests where id='${reqId}'`, r => r[0].result_text.startsWith('Engine') && r[0].result_files.length === 1);
+await expectOk('the seller cannot read it', S1, `select count(*)::int n from public.check_requests`, r => r[0].n === 0);
+await expectOk('the buyer is told it is ready', B1, `select 1 from public.notifications where type='check_done'`, r => r.length === 1);
+await expectErr('a closed request cannot be closed again', MD, `select public.close_check('${reqId}', 'again')`, 'ORDER_STATE');
+await expectOk('paperwork: pay and confirm', null, `select 1`, async () => {
+  await as(B1, pay(pap, 'TXN666666', 'null', 'Faysal Bank'));
+  await as(C, `select public.confirm_order('${pap}')`);
+  return true;
+});
+await expectOk('no seller notification for a paperwork check', S1, `select 1 from public.notifications where type='check_requested'`, r => r.length === 1);
+await expectOk('a moderator closes a paperwork check straight from paid', MD, `select public.close_check((select id from public.check_requests where order_id='${pap}'), 'Not NCP; registered in Gilgit.')`);
+await expectOk('refund cancels an open request', null, `select 1`, async () => {
+  const again = (await as(B1, `select public.request_check('${chkAd}', 'inspection', ${date(6)}, 'morning') id`)).rows[0].id;
+  await as(B1, pay(again, 'TXN777777', 'null', 'NayaPay'));
+  await as(C, `select public.confirm_order('${again}')`);
+  await as(C, `select public.refund_order('${again}', 'test')`);
+  return (await db.query(`select status from public.check_requests where order_id='${again}'`)).rows[0].status === 'cancelled';
+});
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

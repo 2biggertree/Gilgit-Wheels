@@ -39,7 +39,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
   if (!data) notFound();
   const order = data as Order;
   const [{ data: product }, { data: setting }] = await Promise.all([
-    supabase.from("products").select("code, name_en, name_ur").eq("code", order.product_code).maybeSingle(),
+    supabase.from("products").select("code, kind, name_en, name_ur").eq("code", order.product_code).maybeSingle(),
     supabase.from("settings").select("value").eq("key", "payment_accounts").maybeSingle(),
   ]);
   const { data: adRow } = order.listing_id
@@ -113,7 +113,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
         </>
       )}
 
-      <Link href={order.listing_id ? `/${locale}/my-ads` : `/${locale}/account/dealer`} className="inline-block text-brand underline">{order.listing_id ? p.backToAds : p.back}</Link>
+      <Link href={(product as { kind?: string } | null)?.kind === "check" ? `/${locale}/account/requests` : order.listing_id ? `/${locale}/my-ads` : `/${locale}/account/dealer`} className="inline-block text-brand underline">{(product as { kind?: string } | null)?.kind === "check" ? t.checks.requestsTitle : order.listing_id ? p.backToAds : p.back}</Link>
     </div>
   );
 }

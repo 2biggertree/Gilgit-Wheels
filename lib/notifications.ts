@@ -29,7 +29,8 @@ export function notificationText(
   const title = str(d.title);
   return fill(template, {
     title,
-    date: date(d.expires_at ?? d.ends_at, locale),
+    date: date(d.expires_at ?? d.ends_at ?? d.date, locale),
+    details: [str(d.partner), typeof d.date === "string" ? date(d.date, locale) : ""].filter(Boolean).join(", "),
     price: typeof d.new === "number" ? formatPrice(d.new, locale) : "",
     old: typeof d.old === "number" ? formatPrice(d.old, locale) : "",
     ref: str(d.ref),
@@ -61,6 +62,11 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
       const query = str(n.data.query).replace(/^\?/, "");
       return `${base}/search${query ? `?${query}` : ""}`;
     }
+    case "check_requested":
+      return id ? `${base}/listing/${id}` : `${base}/my-ads`;
+    case "check_assigned":
+    case "check_done":
+      return `${base}/account/requests`;
     case "instagram_posted":
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "promotion_ending":

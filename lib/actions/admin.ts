@@ -281,3 +281,25 @@ export async function saveSettings(form: FormData) {
   updateTag(TAGS.listings); // the free limit decides which ads are shown
   back(form);
 }
+
+export async function assignCheck(form: FormData) {
+  const supabase = await staffClient();
+  const id = uuid.safeParse(form.get("id"));
+  const partner = clean(form, "partner").slice(0, 80);
+  const dateRaw = String(form.get("date") ?? "").trim();
+  if (!id.success || !partner) back(form, "Give the partner's name (or yours, for a paperwork check).");
+  if (dateRaw && !/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) back(form, "Check the date.");
+  const { error } = await supabase.rpc("assign_check", { p_id: id.data, p_partner: partner, p_date: dateRaw || null });
+  if (error) back(form, error.message.includes("ORDER_STATE") ? "That request is not waiting for a partner." : error.message);
+  back(form);
+}
+
+/** Close a request with the result text and the files already uploaded to check-results/<id>/. Called from the browser form. */
+export async function closeCheck(input: { id: string; text: string; files: string[] }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await staffClient();
+  const parsed = z.object({ id: z.string().uuid(), text: z.string().trim().min(1).max(4000), files: z.array(z.string().max(200)).max(10) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Write the result (up to 4000 characters)." };
+  const { error } = await supabase.rpc("close_check", { p_id: parsed.data.id, p_text: parsed.data.text, p_files: parsed.data.files });
+  if (error) return { ok: false, error: error.message.includes("ORDER_STATE") ? "That request is already closed." : error.message };
+  return { ok: true };
+}
