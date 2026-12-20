@@ -24,3 +24,18 @@ html:lang(ur) body {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+/* Tailwind 4 no longer makes buttons show the hand cursor; clickable things should. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+select,
+label:has(input[type="radio"], input[type="checkbox"], input[type="file"]),
+input[type="file"],
+input[type="radio"],
+input[type="checkbox"] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
