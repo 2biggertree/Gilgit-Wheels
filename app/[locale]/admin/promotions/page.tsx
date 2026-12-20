@@ -2,7 +2,7 @@ import { getLocale } from "../../dictionaries";
 import { requireAdmin } from "@/lib/staff";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { markServiceDone } from "@/lib/actions/admin";
-import { ActionButton, ErrorNote, btnPrimary } from "@/components/admin/parts";
+import { ErrorNote, btnPrimary } from "@/components/admin/parts";
 
 type Request = {
   id: string;
@@ -35,7 +35,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/[loca
     <section className="space-y-4">
       <ErrorNote error={typeof sp.error === "string" ? sp.error : undefined} />
       <h2 className="font-semibold">Instagram posts to make ({requests.length})</h2>
-      <p className="text-sm text-stone-500">Post the car (post plus story) within 3 days of payment, with a link back to the ad, then tap Posted.</p>
+      <p className="text-sm text-stone-500">Post the car (post plus story) within 3 days of payment, with a link back to the ad, then paste the post\u2019s link and tap Posted. The seller is notified with the link.</p>
       {requests.length === 0 && <p className="text-stone-500">Nothing queued.</p>}
       <ul className="space-y-2">
         {requests.map((r) => (
@@ -47,7 +47,12 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/[loca
                 <a href={`/${locale}/listing/${r.listing_id}`} className="text-brand underline">open ad</a>
               </p>
             </div>
-            <ActionButton action={markServiceDone} fields={{ id: r.id }} returnTo={returnTo} className={btnPrimary}>Posted</ActionButton>
+            <form action={markServiceDone} className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <input type="hidden" name="returnTo" value={returnTo} />
+              <input type="hidden" name="id" value={r.id} />
+              <input name="url" type="url" required dir="ltr" placeholder="https://www.instagram.com/p/..." className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 sm:w-64" />
+              <button type="submit" className={btnPrimary}>Posted</button>
+            </form>
           </li>
         ))}
       </ul>

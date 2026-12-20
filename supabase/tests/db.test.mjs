@@ -450,8 +450,12 @@ await payAs(P, i1);
 await expectOk('nothing queued before payment is confirmed', null, `select count(*)::int n from public.service_requests`, r => r[0].n === 0);
 await confirm(i1);
 const q = await expectOk('Instagram post is queued', P, `select id, status from public.service_requests where order_id='${i1}'`, r => r.length === 1 && r[0].status === 'queued');
-await expectErr('seller cannot mark it done', P, `select public.mark_service_done('${q[0].id}')`, 'FORBIDDEN');
-await expectOk('staff marks it done', C, `select public.mark_service_done('${q[0].id}')`);
+await expectErr('seller cannot mark it done', P, `select public.mark_service_done('${q[0].id}', 'https://www.instagram.com/p/abc/')`, 'FORBIDDEN');
+await expectErr('a post needs its link', C, `select public.mark_service_done('${q[0].id}', '')`, 'INVALID_URL');
+await expectErr('and it must be an Instagram link', C, `select public.mark_service_done('${q[0].id}', 'https://example.com/p/abc')`, 'INVALID_URL');
+await expectOk('staff marks it done with the link', C, `select public.mark_service_done('${q[0].id}', 'https://www.instagram.com/p/abc/')`);
+await expectOk('the seller is told, with the link', null, `select 1`, async () => (await db.query(`select data->>'url' u from public.notifications where type='instagram_posted'`)).rows.some((r) => r.u === 'https://www.instagram.com/p/abc/'));
+await expectOk('the seller can read the link', P, `select post_url from public.service_requests where id='${q[0].id}'`, r => r[0].post_url === 'https://www.instagram.com/p/abc/');
 await expectOk('done is recorded', null, `select status from public.service_requests where id='${q[0].id}'`, r => r[0].status === 'done');
 const i2 = await promoOrder(P, 'service_instagram', pAd, 'a second Instagram order');
 await payAs(P, i2); await confirm(i2);
@@ -577,7 +581,7 @@ await expectOk('moderator cannot change settings', MOD, `update public.settings 
 await expectOk('moderator cannot read the audit log', MOD, `select count(*)::int n from public.admin_log`, r => r[0].n === 0);
 await expectOk('moderator cannot verify a dealer', MOD, `update public.dealers set verified = true returning id`, r => r.length === 0);
 await expectErr('moderator cannot confirm payments', MOD, `select public.confirm_order('${t1}')`, 'FORBIDDEN');
-await expectErr('moderator cannot mark Instagram posts', MOD, `select public.mark_service_done('${q[0].id}')`, 'FORBIDDEN');
+await expectErr('moderator cannot mark Instagram posts', MOD, `select public.mark_service_done('${q[0].id}', 'https://www.instagram.com/p/abc/')`, 'FORBIDDEN');
 await expectOk('admin still sees the audit log', C, `select count(*)::int n from public.admin_log where admin_id='${MOD}'`, r => r[0].n >= 4);
 
 // Ordinary users gain nothing

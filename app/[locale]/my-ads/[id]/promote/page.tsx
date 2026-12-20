@@ -46,10 +46,11 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
   const title = [row.makes?.name, row.models?.name, row.variant, row.year].filter(Boolean).join(" ");
   const promotable = row.status === "live" || row.status === "pending";
 
-  const [{ data: products }, { data: promos }, { data: queued }] = await Promise.all([
+  const [{ data: products }, { data: promos }, { data: queued }, { data: posted }] = await Promise.all([
     supabase.from("products").select("code, kind, name_en, name_ur, price_pkr, duration_days, listing_limit").in("kind", ["promotion", "service"]).eq("active", true).order("sort"),
     supabase.from("promotions").select("kind, ends_at, paused_at").eq("listing_id", id).gt("ends_at", new Date().toISOString()).order("ends_at", { ascending: false }),
     supabase.from("service_requests").select("id").eq("listing_id", id).eq("status", "queued"),
+    supabase.from("service_requests").select("post_url").eq("listing_id", id).eq("status", "done").not("post_url", "is", null).order("done_at", { ascending: false }).limit(1),
   ]);
   const running = new Map<string, Promo>();
   for (const p of (promos ?? []) as Promo[]) if (!running.has(p.kind)) running.set(p.kind, p);
@@ -82,6 +83,12 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               )}
               {prod.code === "service_instagram" && (queued?.length ?? 0) > 0 && <p role="status" className="text-sm font-medium text-emerald-800">{p.queuedNote}</p>}
+              {prod.code === "service_instagram" && posted?.[0]?.post_url && (
+                <p role="status" className="text-sm font-medium text-emerald-800">
+                  {p.postedNote}{" "}
+                  <a href={posted[0].post_url as string} target="_blank" rel="noopener noreferrer" className="underline">{p.viewPost}</a>
+                </p>
+              )}
               {promotable && (
                 <PlanPicker
                   locale={locale}

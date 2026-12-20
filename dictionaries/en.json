@@ -573,7 +573,9 @@
       }
     },
     "notLive": "Only live or waiting ads can be promoted.",
-    "back": "Back to My ads"
+    "back": "Back to My ads",
+    "postedNote": "Posted on Instagram.",
+    "viewPost": "View the post"
   },
   "notifications": {
     "title": "Notifications",
@@ -596,7 +598,8 @@
       "plan_ending": "Your {product} dealer plan ends on {date}. Renew to keep your ads and dealer page.",
       "dealer_verified": "{name} is now a verified dealer.",
       "ad_rejected": "Your ad {title} was not approved. {reason} You can fix it and send it again.",
-      "search_alert": "New on your saved search {name}: {count}."
+      "search_alert": "New on your saved search {name}: {count}.",
+      "instagram_posted": "Your ad {title} was posted on the GilgitWheels Instagram. Open the ad's promote page to see the post."
     }
   },
   "reviewReasons": {
