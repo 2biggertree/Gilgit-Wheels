@@ -65,8 +65,34 @@ function fit(w: number, h: number, maxSide: number) {
   return { w: Math.round(w * scale), h: Math.round(h * scale) };
 }
 
-/** Returns the full-size photo and its thumbnail. */
-export async function resizePhoto(file: Blob): Promise<{ main: Resized; thumb: Resized }> {
+/**
+ * A 64-bit "difference hash": shrink to 9x8 greyscale and record whether each pixel is brighter than its
+ * right-hand neighbour. The same picture, resized or recompressed, gives (nearly) the same hash, so a moderator
+ * can be warned when a photo is copied from another ad. 16 hex characters.
+ */
+function differenceHash(source: CanvasImageSource): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = 9;
+  canvas.height = 8;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return "";
+  ctx.drawImage(source, 0, 0, 9, 8);
+  const px = ctx.getImageData(0, 0, 9, 8).data;
+  const grey = (x: number, y: number) => {
+    const i = (y * 9 + x) * 4;
+    return px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  };
+  let hex = "";
+  for (let y = 0; y < 8; y++) {
+    let byte = 0;
+    for (let x = 0; x < 8; x++) byte = (byte << 1) | (grey(x, y) > grey(x + 1, y) ? 1 : 0);
+    hex += byte.toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+/** Returns the full-size photo, its thumbnail and a fingerprint for spotting copied photos. */
+export async function resizePhoto(file: Blob): Promise<{ main: Resized; thumb: Resized; hash: string }> {
   const img = await decode(file);
   const srcW = "naturalWidth" in img ? img.naturalWidth : img.width;
   const srcH = "naturalHeight" in img ? img.naturalHeight : img.height;
@@ -76,8 +102,9 @@ export async function resizePhoto(file: Blob): Promise<{ main: Resized; thumb: R
   const t = fit(srcW, srcH, THUMB.maxSide);
   const thumb = await encode(img, t.w, t.h, THUMB.maxBytes);
 
+  const hash = differenceHash(img);
   if ("close" in img) img.close();
-  return { main, thumb };
+  return { main, thumb, hash };
 }
 
 export const extFor = (type: Resized["type"]) => (type === "image/webp" ? "webp" : "jpg");

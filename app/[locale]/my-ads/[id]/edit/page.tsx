@@ -38,7 +38,7 @@ async function EditGate({ params }: { params: Promise<{ id: string }> }) {
     .select("*")
     .eq("id", id)
     .eq("owner_id", user.id)
-    .in("status", ["pending", "live"])
+    .in("status", ["pending", "live", "rejected"])
     .maybeSingle();
   if (!data) notFound();
 
@@ -47,7 +47,7 @@ async function EditGate({ params }: { params: Promise<{ id: string }> }) {
 
   const [reference, photos] = await Promise.all([
     getReferenceData(),
-    supabase!.from("listing_photos").select("position, path, thumb_path, width, height").eq("listing_id", id).order("position"),
+    supabase!.from("listing_photos").select("position, path, thumb_path, width, height, phash").eq("listing_id", id).order("position"),
   ]);
   return (
     <div className="space-y-6">

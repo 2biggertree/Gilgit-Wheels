@@ -20,6 +20,7 @@ export function notificationText(
   locale: Locale,
   productNames: Record<string, string>,
   kindNames: Record<string, string>,
+  reasonNames: Record<string, string> = {},
 ): string {
   const template = templates[n.type];
   if (!template) return "";
@@ -34,7 +35,7 @@ export function notificationText(
     ref: str(d.ref),
     product,
     where: title ? ` (${title})` : "",
-    reason: str(d.note),
+    reason: [reasonNames[str(d.code)], str(d.note)].filter(Boolean).join(" "),
     kind: kindNames[str(d.kind)] ?? str(d.kind),
     name: str(d.name),
   });
@@ -50,6 +51,7 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
     case "fav_price":
       return id ? `${base}/listing/${id}` : `${base}/my-ads`;
     case "ad_hidden":
+    case "ad_rejected":
     case "ad_expiring":
     case "ad_expired":
       return `${base}/my-ads`;

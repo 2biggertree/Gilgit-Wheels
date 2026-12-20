@@ -36,6 +36,8 @@ type Row = {
   variant: string | null;
   price_pkr: number;
   expires_at: string | null;
+  rejection_code: string | null;
+  rejection_note: string | null;
   makes: { name: string } | null;
   models: { name: string } | null;
   listing_photos: { thumb_path: string; position: number }[];
@@ -47,6 +49,7 @@ const STATUS_TONE: Record<ListingStatus, string> = {
   hidden: "bg-red-100 text-red-900",
   sold: "bg-stone-200 text-stone-800",
   expired: "bg-amber-100 text-amber-900",
+  rejected: "bg-red-100 text-red-900",
   deleted: "bg-stone-200 text-stone-500",
 };
 
@@ -57,7 +60,7 @@ async function MyAdsList() {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase!
     .from("listings")
-    .select("id, status, year, variant, price_pkr, expires_at, makes(name), models(name), listing_photos(thumb_path, position)")
+    .select("id, status, year, variant, price_pkr, expires_at, rejection_code, rejection_note, makes(name), models(name), listing_photos(thumb_path, position)")
     .eq("owner_id", user.id)
     .neq("status", "deleted")
     .order("created_at", { ascending: false })
@@ -101,6 +104,13 @@ async function MyAdsList() {
               status={overLimit.has(ad.id) ? t.myAds.planHidden : t.myAds.status[ad.status]}
               tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : STATUS_TONE[ad.status]}
             >
+              {ad.status === "rejected" && (
+                <div role="status" className="space-y-0.5 rounded-md bg-red-50 px-3 py-2 text-sm text-red-900">
+                  <p className="font-medium">{(ad.rejection_code && t.reviewReasons[ad.rejection_code as keyof typeof t.reviewReasons]) || t.reviewReasons.other}</p>
+                  {ad.rejection_note && <p dir="auto">{ad.rejection_note}</p>}
+                  <p>{t.myAds.rejectedFix}</p>
+                </div>
+              )}
               {ad.status === "expired" && <p className="text-sm text-amber-900">{t.myAds.expiredNote}</p>}
               {daysLeft !== null && daysLeft <= 7 && (
                 <p className="text-sm text-amber-900">{daysLeft <= 0 ? t.myAds.expiresToday : fill(t.myAds.expiresIn, { n: String(daysLeft) })}</p>

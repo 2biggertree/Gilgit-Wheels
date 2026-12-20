@@ -5,7 +5,7 @@ import { notificationHref, notificationText, type NotificationRow } from "./noti
 
 const row = (type: string, data: Record<string, unknown>): NotificationRow => ({ id: "1", type, data, created_at: "2026-12-20T10:00:00Z", read_at: null });
 const text = (r: NotificationRow, locale: "en" | "ur" = "en") =>
-  notificationText(r, (locale === "en" ? en : ur).notifications.types, locale, { promo_top: "Top placement" }, (locale === "en" ? en : ur).notifications.kinds);
+  notificationText(r, (locale === "en" ? en : ur).notifications.types, locale, { promo_top: "Top placement" }, (locale === "en" ? en : ur).notifications.kinds, (locale === "en" ? en : ur).reviewReasons);
 
 describe("notifications", () => {
   it("words an approval and a price drop", () => {
@@ -21,6 +21,11 @@ describe("notifications", () => {
     expect(Object.keys(ur.notifications.types).sort()).toEqual(Object.keys(en.notifications.types).sort());
     expect(text(row("something_new", {}))).toBe("");
     expect(text(row("ad_approved", { title: "X" }), "ur")).toContain("X");
+  });
+  it("gives the reason an ad was rejected", () => {
+    expect(text(row("ad_rejected", { title: "Honda Civic 2018", code: "photos", note: "First photo is blurry." })))
+      .toBe("Your ad Honda Civic 2018 was not approved. The photos need to be better (clear, the whole vehicle in the first one). First photo is blurry. You can fix it and send it again.");
+    expect(text(row("ad_rejected", { title: "X", code: "other" }))).toContain("Your ad was not approved.");
   });
   it("links to the right place", () => {
     expect(notificationHref(row("ad_approved", { listing_id: "abc" }), "en")).toBe("/en/listing/abc");

@@ -37,7 +37,7 @@ async function Inbox() {
   const productNames = Object.fromEntries(((products ?? []) as Product[]).map((p) => [p.code, productName(p, locale)]));
   const n = t.notifications;
   const items = ((data ?? []) as NotificationRow[])
-    .map((row) => ({ row, text: notificationText(row, n.types, locale, productNames, n.kinds) }))
+    .map((row) => ({ row, text: notificationText(row, n.types, locale, productNames, n.kinds, t.reviewReasons) }))
     .filter((i) => i.text);
   const unread = items.filter((i) => !i.row.read_at).length;
 

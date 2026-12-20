@@ -571,5 +571,58 @@ await expectOk('a banned moderator loses the powers', null, `update public.profi
 await expectOk('(cannot see pending ads any more)', MOD, `select count(*)::int n from public.listings where status='pending'`, r => r[0].n === 0);
 await expectOk('admin removes the role', C, `update public.profiles set role='user', banned=false where id='${MOD}' returning role`, r => r[0].role === 'user');
 
+// ---------------------------------------------------------------------------
+// Review queue: reject with reason, approve with edits, duplicate and seller checks
+// ---------------------------------------------------------------------------
+const V = '00000000-0000-0000-0000-00000000001a';
+const W = '00000000-0000-0000-0000-00000000001b';
+const MV = '00000000-0000-0000-0000-00000000001c';
+await db.exec(`insert into auth.users (id, email) values ('${V}', 'v@x.com'), ('${W}', 'w@x.com'), ('${MV}', 'mv@x.com');
+  update public.profiles set whatsapp='+923001230021' where id in ('${V}','${W}'); update public.profiles set role='moderator' where id='${MV}';`);
+const v1 = (await expectOk('seller posts ad 1', V, ins(V, 'custom_paid', gilgit, 'REVCH001'), r => r[0].status === 'pending'))[0].id;
+
+await expectErr('a reason is required', MV, `select public.reject_listing('${v1}', 'nonsense', 'x')`, 'INVALID');
+await expectErr('a seller cannot reject', V, `select public.reject_listing('${v1}', 'photos', 'x')`, 'FORBIDDEN');
+await expectErr('anon cannot reject', 'anon', `select public.reject_listing('${v1}', 'photos', 'x')`, 'permission denied');
+await expectOk('moderator rejects with a reason', MV, `select public.reject_listing('${v1}', 'photos', 'The first photo must show the whole car')`);
+await expectOk('ad is rejected with the reason', V, `select status, rejection_code, rejection_note from public.listings where id='${v1}'`, r => r[0].status === 'rejected' && r[0].rejection_code === 'photos' && /whole car/.test(r[0].rejection_note));
+await expectOk('seller is told, with the reason', V, `select data from public.notifications where type='ad_rejected' and (data->>'listing_id')='${v1}'`, r => r.length === 1 && r[0].data.code === 'photos' && /whole car/.test(r[0].data.note));
+await expectOk('audit log has the reason and the moderator', null, `select admin_id, payload from public.admin_log where action='listing_rejected' and target_id='${v1}'`, r => r.length === 1 && r[0].admin_id === MV && r[0].payload.code === 'photos');
+await expectOk('a rejected ad is not public', 'anon', `select count(*)::int n from public.listings_public where id='${v1}'`, r => r[0].n === 0);
+await expectOk('a rejected ad does not count toward the limit', null, `select count(*)::int n from public.listings where owner_id='${V}' and status in ('pending','live')`, r => r[0].n === 0);
+await expectErr('rejecting twice is refused', MV, `select public.reject_listing('${v1}', 'photos', 'x')`, 'ORDER_STATE');
+await expectErr('a rejected ad needs a reason in the table', null, `update public.listings set rejection_code = null where id='${v1}'`, 'listings_rejected_has_reason');
+
+// Resubmit by fixing it
+await expectOk('seller fixes the ad: it goes back to review and the reason is cleared', V, `update public.listings set price_pkr = 7500000 where id='${v1}' returning status, rejection_code`, r => r[0].status === 'pending' && r[0].rejection_code === null);
+await expectOk('moderator rejects again', MV, `select public.reject_listing('${v1}', 'price', null)`);
+await db.exec(`insert into public.listing_photos (listing_id, position, path, thumb_path) values ('${v1}', 0, '${V}/${v1}/0.webp', '${V}/${v1}/0_t.webp')`);
+await expectOk('changing photos of a rejected ad resubmits it', V, `select public.set_listing_photos('${v1}', '[{"path":"${V}/${v1}/9.webp","thumb_path":"${V}/${v1}/9_t.webp","width":10,"height":10,"phash":"ffff0000ffff0000"}]'::jsonb)`);
+await expectOk('(now pending again)', V, `select status from public.listings where id='${v1}'`, r => r[0].status === 'pending');
+await expectOk('the photo fingerprint is kept', null, `select phash from public.listing_photos where listing_id='${v1}'`, r => r[0].phash === 'ffff0000ffff0000');
+await expectErr('a bad fingerprint is refused', null, `update public.listing_photos set phash = 'xyz' where listing_id='${v1}'`, 'phash');
+
+// Approve with edits
+await expectErr('a seller cannot approve', V, `select public.approve_listing('${v1}', '{}')`, 'FORBIDDEN');
+await expectOk('moderator approves and fixes two fields', MV, `select public.approve_listing('${v1}', '{"variant":"TZ 4.0","mileage_km":"120000","price_pkr":"1"}'::jsonb)`);
+await expectOk('ad is live with the corrections (price untouched)', null, `select status, variant, mileage_km, price_pkr from public.listings where id='${v1}'`, r => r[0].status === 'live' && r[0].variant === 'TZ 4.0' && r[0].mileage_km === 120000 && Number(r[0].price_pkr) === 7500000);
+await expectOk('the edits are in the audit log', null, `select payload from public.admin_log where action='listing_edited' and target_id='${v1}'`, r => r.length === 1 && r[0].payload.variant.to === 'TZ 4.0' && r[0].payload.mileage_km.to === 120000 && !r[0].payload.colour);
+await expectErr('approving a live ad is refused', MV, `select public.approve_listing('${v1}', '{}')`, 'ORDER_STATE');
+
+// Duplicate checks
+await expectOk('first ad is rejected again so its chassis is free', MV, `select public.reject_listing('${v1}', 'duplicate', null)`);
+const v2 = (await expectOk('seller posts the same car again', V, ins(V, 'custom_paid', gilgit, 'REVCH001'), r => r[0].status === 'pending'))[0].id;
+const w1 = (await expectOk('another seller posts a car', W, ins(W, 'custom_paid', gilgit, 'REVCH777'), r => r.length === 1))[0].id;
+await db.exec(`insert into public.listing_photos (listing_id, position, path, thumb_path, phash) values
+  ('${v2}', 0, 'a', 'a_t', 'ffff0000ffff0001'), ('${w1}', 0, 'b', 'b_t', 'ffff0000ffff0003'), ('${w1}', 1, 'c', 'c_t', 'aaaaaaaaaaaaaaaa')`);
+const info = (await expectOk('review info for the reposted ad', MV, `select public.listing_review_info('${v2}') i`, r => !!r[0].i))[0].i;
+await expectOk('same chassis on the earlier ad is flagged (same seller)', null, `select 1`, () => info.chassis.length === 1 && info.chassis[0].id === v1 && info.chassis[0].same_owner === true && info.chassis[0].status === 'rejected');
+await expectOk("copied photo on another seller's ad is flagged", null, `select 1`, () => { const m = info.photos.find((x) => x.id === w1); return info.photos.length === 2 && m && m.distance === 1 && m.same_owner === false && info.photos.find((x) => x.id === v1).same_owner === true; });
+await expectOk('seller history counts earlier ads', null, `select 1`, () => info.seller.ads.rejected === 1 && info.seller.banned === false);
+const info2 = (await expectOk('and the other way round', MV, `select public.listing_review_info('${w1}') i`, r => !!r[0].i))[0].i;
+await expectOk('(the different photo is not matched, and there is no chassis clash)', null, `select 1`, () => info2.photos.length === 2 && !info2.photos.find((x) => x.distance > 3) && info2.chassis.length === 0);
+await expectErr('only moderators can ask', V, `select public.listing_review_info('${v2}')`, 'FORBIDDEN');
+await expectErr('anon cannot ask', 'anon', `select public.listing_review_info('${v2}')`, 'permission denied');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

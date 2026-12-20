@@ -38,6 +38,42 @@ function back(form: FormData, error?: string): never {
 
 const uuid = z.string().uuid();
 
+const reviewFields = z.object({
+  variant: z.string().max(60),
+  colour: z.string().max(40),
+  description: z.string().max(4000),
+  mileage_km: z.string().regex(/^\d{0,7}$/),
+  engine_cc: z.string().regex(/^\d{0,5}$/),
+});
+
+/** Approve a waiting ad, with any corrections made on the review card (changes are audit-logged by the database). */
+export async function approveListing(form: FormData) {
+  const supabase = await staffClient();
+  const id = uuid.safeParse(form.get("id"));
+  const edits = reviewFields.safeParse(Object.fromEntries(["variant", "colour", "description", "mileage_km", "engine_cc"].map((k) => [k, String(form.get(k) ?? "")])));
+  if (!id.success || !edits.success) back(form, "Check the corrected fields (numbers only for kilometres and engine size).");
+  const { error } = await supabase.rpc("approve_listing", { p_id: id.data, p_edits: edits.data });
+  if (error) back(form, error.message.includes("ORDER_STATE") ? "That ad was already handled." : error.message);
+  updateTag(TAGS.listings);
+  updateTag(TAGS.listing(id.data));
+  back(form);
+}
+
+/** Refuse a waiting ad with a reason; the seller is told and can fix and resubmit. */
+export async function rejectListing(form: FormData) {
+  const supabase = await staffClient();
+  const id = uuid.safeParse(form.get("id"));
+  const code = z.enum(["photos", "details", "price", "paperwork", "duplicate", "not_allowed", "other"]).safeParse(form.get("reason"));
+  const note = String(form.get("note") ?? "").trim().slice(0, 300);
+  if (!id.success || !code.success) back(form, "Pick a reason.");
+  if (code.data === "other" && note.length < 3) back(form, "Explain the reason for the seller.");
+  const { error } = await supabase.rpc("reject_listing", { p_id: id.data, p_code: code.data, p_note: note });
+  if (error) back(form, error.message.includes("ORDER_STATE") ? "That ad was already handled." : error.message);
+  updateTag(TAGS.listings);
+  updateTag(TAGS.listing(id.data));
+  back(form);
+}
+
 /** Admin only: make someone a moderator, or take it away again (a dealer goes back to dealer). */
 export async function setModerator(form: FormData) {
   const supabase = await adminClient();

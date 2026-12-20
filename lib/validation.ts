@@ -37,6 +37,8 @@ export const photoRef = z.object({
   thumb_path: z.string().min(1).max(200),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
+  /** Fingerprint made on the phone (see lib/images.ts); older photos have none. */
+  phash: z.string().regex(/^[0-9a-f]{16}$/).nullable().optional(),
 });
 export type PhotoRef = z.infer<typeof photoRef>;
 
