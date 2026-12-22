@@ -2,6 +2,7 @@ import { getLocale } from "../dictionaries";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { ErrorNote } from "@/components/admin/parts";
 import { ReviewCard, type ReviewListing } from "@/components/admin/ReviewCard";
+import { DashboardCounts, type Dashboard } from "@/components/admin/DashboardCounts";
 import { ReviewKeys } from "@/components/admin/ReviewKeys";
 import type { ReviewInfo } from "@/lib/review";
 
@@ -13,9 +14,10 @@ const REVIEW_SELECT =
 
 export default async function QueuePage({ searchParams }: PageProps<"/[locale]/admin">) {
   const [{ error }, locale, supabase] = await Promise.all([searchParams, getLocale(), createSupabaseServer()]);
-  const [{ data }, { data: plans }] = await Promise.all([
+  const [{ data }, { data: plans }, { data: dash }] = await Promise.all([
     supabase!.from("listings").select(REVIEW_SELECT).eq("status", "pending").neq("fee_status", "unpaid").order("created_at"),
     supabase!.from("active_dealers").select("dealer_id"),
+    supabase!.rpc("admin_dashboard"),
   ]);
   const planDealers = new Set((plans ?? []).map((p) => p.dealer_id as string));
   const waiting = (data ?? []) as unknown as (ReviewListing & { dealer_id: string | null })[];
@@ -36,6 +38,7 @@ export default async function QueuePage({ searchParams }: PageProps<"/[locale]/a
   return (
     <section className="space-y-3">
       <ErrorNote error={typeof error === "string" ? error : undefined} />
+      {dash && <DashboardCounts d={dash as unknown as Dashboard} locale={locale} />}
       <ReviewKeys />
       <h2 className="font-semibold">Waiting for review ({rows.length})</h2>
       {rows.length > 0 && (

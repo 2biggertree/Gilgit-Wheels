@@ -9,6 +9,7 @@ import { fill } from "@/lib/i18n";
 import { telLink, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
 import { FavouriteButton } from "@/components/FavouriteButton";
+import { LeadLink } from "@/components/LeadLink";
 import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -175,17 +176,17 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
       {!sold && l.contact_phone && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white/95 p-3 backdrop-blur">
           <div className="mx-auto flex max-w-3xl gap-3">
-            <a
+            <LeadLink
+              listingId={l.id}
+              kind="whatsapp"
               href={whatsappLink(l.contact_phone, message)}
-              target="_blank"
-              rel="noopener"
               className="flex-1 rounded-lg bg-[#25D366] px-4 py-3 text-center font-semibold text-white"
             >
               {tl.whatsapp}
-            </a>
-            <a href={telLink(l.contact_phone)} className="flex-1 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white">
+            </LeadLink>
+            <LeadLink listingId={l.id} kind="call" href={telLink(l.contact_phone)} className="flex-1 rounded-lg bg-brand px-4 py-3 text-center font-semibold text-white">
               {tl.call}
-            </a>
+            </LeadLink>
           </div>
         </div>
       )}

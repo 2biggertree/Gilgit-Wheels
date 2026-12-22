@@ -476,7 +476,10 @@
     "orderWaiting": "You have an unpaid order ({ref}).",
     "continuePay": "Continue to payment",
     "payments": "My payments",
-    "fallbackName": "Your dealership"
+    "fallbackName": "Your dealership",
+    "leads": "Buyer contacts",
+    "leadsLine": "{d7} taps on WhatsApp or Call in the last 7 days, {d30} in the last 30 days.",
+    "leadsSplit": "Last 30 days: {whatsapp} WhatsApp, {call} calls."
   },
   "pay": {
     "title": "Payment",

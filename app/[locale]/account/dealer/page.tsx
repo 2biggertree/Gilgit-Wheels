@@ -14,6 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.plans.title, robots: { index: false } };
 }
 
+type LeadStats = { d7: number; d30: number; whatsapp30: number; call30: number };
+
 export default function DealerPlanPage() {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-stone-200" />}>
@@ -39,12 +41,13 @@ async function View() {
   }
 
   const nowIso = new Date().toISOString();
-  const [{ data: plans }, { data: subs }, { data: ads }, { data: free }, { data: open }] = await Promise.all([
+  const [{ data: plans }, { data: subs }, { data: ads }, { data: free }, { data: open }, { data: leadStats }] = await Promise.all([
     supabase.from("products").select("code, kind, name_en, name_ur, price_pkr, duration_days, listing_limit").eq("kind", "plan").order("sort"),
     supabase.from("dealer_subscriptions").select("product_code, listing_limit, starts_at, ends_at").eq("dealer_id", dealer.id).gt("ends_at", nowIso).order("ends_at", { ascending: false }),
     supabase.from("listings").select("id").eq("owner_id", user.id).in("status", ["pending", "live"]),
     supabase.from("settings").select("value").eq("key", "free_ad_limit").maybeSingle(),
     supabase.from("orders").select("id, ref_code").eq("user_id", user.id).in("status", ["awaiting_payment", "rejected"]).gt("expires_at", nowIso).order("created_at", { ascending: false }).limit(1),
+    supabase.rpc("dealer_lead_stats", { p_dealer: dealer.id }),
   ]);
 
   const products = (plans ?? []) as Product[];
@@ -77,6 +80,14 @@ async function View() {
           {activeProduct && <Link href={`/${locale}/dealer/${dealer.slug}`} className="text-brand underline">{p.viewPage}</Link>}
         </p>
       </section>
+
+      {leadStats && (
+        <section className="space-y-1 rounded-lg border border-stone-200 bg-white p-4">
+          <h2 className="font-semibold">{p.leads}</h2>
+          <p className="text-sm text-stone-600">{fill(p.leadsLine, { d7: String((leadStats as LeadStats).d7), d30: String((leadStats as LeadStats).d30) })}</p>
+          <p className="text-xs text-stone-500">{fill(p.leadsSplit, { whatsapp: String((leadStats as LeadStats).whatsapp30), call: String((leadStats as LeadStats).call30) })}</p>
+        </section>
+      )}
 
       {waiting && (
         <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-950">
