@@ -303,3 +303,32 @@ export async function closeCheck(input: { id: string; text: string; files: strin
   if (error) return { ok: false, error: error.message.includes("ORDER_STATE") ? "That request is already closed." : error.message };
   return { ok: true };
 }
+
+// Rentals: partners are decided by admins, vehicles by any staff member. The rules live in the database.
+
+export async function decideRentalPartner(form: FormData) {
+  const supabase = await adminClient();
+  const id = uuid.safeParse(form.get("id"));
+  const status = z.enum(["approved", "rejected", "suspended", "pending"]).safeParse(form.get("status"));
+  const commission = Number(form.get("commission"));
+  if (!id.success || !status.success || !(commission >= 0 && commission <= 50)) back(form, "Check the commission (0 to 50).");
+  const { error } = await supabase.rpc("decide_rental_partner", {
+    p_id: id.data, p_status: status.data, p_commission: commission, p_cnic: form.get("cnic") === "on",
+    p_note: String(form.get("note") ?? "").trim().slice(0, 300) || null,
+  });
+  if (error) back(form, error.message);
+  updateTag(TAGS.listings);
+  back(form);
+}
+
+export async function reviewRentalVehicle(form: FormData) {
+  const supabase = await staffClient();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) back(form, "Invalid request.");
+  const approve = form.get("decision") === "approve";
+  const note = String(form.get("note") ?? "").trim().slice(0, 300);
+  if (!approve && note.length < 3) back(form, "Write a short reason so the owner knows what to fix.");
+  const { error } = await supabase.rpc("review_rental", { p_id: id.data, p_approve: approve, p_note: note || null });
+  if (error) back(form, error.message);
+  back(form);
+}

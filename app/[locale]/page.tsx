@@ -87,6 +87,11 @@ export default async function HomePage() {
         <p className="rounded-lg border border-brand/30 bg-brand-soft px-4 py-3 text-brand-dark">{t.home.comingSoon}</p>
       )}
 
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft p-4 text-brand-dark">
+        <p className="font-semibold">{t.rentals.teaser}</p>
+        <Link href={`/${locale}/rentals`} className="rounded-lg bg-brand px-4 py-2 font-semibold text-white">{t.rentals.all}</Link>
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-3">
         {trust.map((item) => (
           <div key={item.title} className="rounded-lg border border-stone-200 bg-white p-4">
