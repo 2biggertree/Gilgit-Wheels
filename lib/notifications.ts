@@ -73,6 +73,21 @@ export function notificationHref(n: NotificationRow, locale: Locale): string {
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
     case "promotion_ending":
       return id ? `${base}/my-ads/${id}/promote` : `${base}/my-ads`;
+    case "rental_requested":
+    case "rental_partner_approved":
+    case "rental_partner_rejected":
+    case "rental_approved":
+    case "rental_rejected":
+      return `${base}/account/rentals`;
+    case "rental_confirmed":
+      return n.data.role === "owner" ? `${base}/account/rentals` : `${base}/account/bookings`;
+    case "rental_cancelled":
+      // Told the other side: when the tourist cancelled, the owner is the one reading.
+      return n.data.by === "tourist" ? `${base}/account/rentals` : `${base}/account/bookings`;
+    case "rental_accepted":
+    case "rental_declined":
+    case "rental_expired":
+      return `${base}/account/bookings`;
     case "payment_confirmed":
     case "payment_rejected":
     case "payment_refunded":

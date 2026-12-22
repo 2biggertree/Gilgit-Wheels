@@ -113,7 +113,7 @@ async function View({ params }: { params: Promise<{ orderId: string }> }) {
         </>
       )}
 
-      <Link href={(product as { kind?: string } | null)?.kind === "check" ? `/${locale}/account/requests` : order.listing_id ? `/${locale}/my-ads` : `/${locale}/account/dealer`} className="inline-block text-brand underline">{(product as { kind?: string } | null)?.kind === "check" ? t.checks.requestsTitle : order.listing_id ? p.backToAds : p.back}</Link>
+      <Link href={(product as { kind?: string } | null)?.kind === "booking" ? `/${locale}/account/bookings` : (product as { kind?: string } | null)?.kind === "check" ? `/${locale}/account/requests` : order.listing_id ? `/${locale}/my-ads` : `/${locale}/account/dealer`} className="inline-block text-brand underline">{(product as { kind?: string } | null)?.kind === "booking" ? t.rentals.my.back : (product as { kind?: string } | null)?.kind === "check" ? t.checks.requestsTitle : order.listing_id ? p.backToAds : p.back}</Link>
     </div>
   );
 }

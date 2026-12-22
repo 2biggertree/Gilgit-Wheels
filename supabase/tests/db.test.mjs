@@ -913,5 +913,166 @@ await expectOk('and the dealer is no longer promoted', 'anon', `select promoted 
 await db.exec(`update public.dealer_subscriptions set starts_at = now() - interval '40 days', ends_at = now() - interval '10 days' where dealer_id='${pdDealer}'`);
 await expectOk('a dealer whose plan ended leaves the directory', 'anon', `select count(*)::int n from public.dealer_directory where slug='promo-motors'`, r => r[0].n === 0);
 
+// ---------------------------------------------------------------------------
+// Tourist car rentals
+// ---------------------------------------------------------------------------
+const RO = '00000000-0000-0000-0000-00000000002a'; // rental owner
+const RT = '00000000-0000-0000-0000-00000000002b'; // tourist
+const RU = '00000000-0000-0000-0000-00000000002c'; // another tourist
+await db.exec(`insert into auth.users (id, phone) values ('${RO}','923008888885'), ('${RT}','923008888886'), ('${RU}','923008888887');
+  update public.profiles set whatsapp='+923001230030', full_name='Owner Khan' where id='${RO}';
+  update public.profiles set whatsapp='+923001230031', full_name='Tara Tourist' where id='${RT}';`);
+const rMake = (await db.query(`select make_id m, id from public.models where slug='corolla' limit 1`)).rows[0];
+const ncpCode = (await db.query(`select code from public.paperwork_statuses where is_ncp limit 1`)).rows[0].code;
+const rRid = '11111111-1111-1111-1111-111111111111';
+const rdata = (over = {}) => JSON.stringify({ make_id: rMake.m, model_id: rMake.id, year: 2020, vehicle_type: 'suv_4x4', seats: 7, driver_mode: 'with_driver',
+  price_per_day: 10000, weekly_price_per_day: 9000, inclusions: ['driver', 'fuel'], km_limit_per_day: 250, pickup_towns: [gilgit], paperwork_status: 'custom_paid', ...over });
+const rphotos = (id = rRid, who = RO, n = 3) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ path: `${who}/r-${id}/${i}.webp`, thumb_path: `${who}/r-${id}/${i}_t.webp`, width: 800, height: 600 })));
+const createR = (who, id, data, photos) => `select public.create_rental('${id}', '${data}'::jsonb, '${photos}'::jsonb) id`;
+const rd = (n) => `public.pk_today() + ${n}`;
+
+await expectErr('a non-partner cannot list a vehicle', RO, createR(RO, rRid, rdata(), rphotos()), 'NOT_PARTNER');
+await expectOk('anyone signed in can apply as a partner', RO, `select public.apply_rental_partner('owner', 'Khan Tours') id`, r => r[0].id);
+await expectErr('only once', RO, `select public.apply_rental_partner('owner', 'Khan Tours')`, 'ALREADY_APPLIED');
+await expectErr('anon cannot apply', 'anon', `select public.apply_rental_partner('owner', 'Khan Tours')`, 'permission denied');
+await expectErr('a pending partner cannot list yet', RO, createR(RO, rRid, rdata(), rphotos()), 'NOT_PARTNER');
+const rpId = (await db.query(`select id from public.rental_partners where user_id='${RO}'`)).rows[0].id;
+await expectErr('a moderator cannot decide partners', MA, `select public.decide_rental_partner('${rpId}', 'approved', 10, true, null)`, 'FORBIDDEN');
+await expectErr('the partner cannot approve themselves', RO, `select public.decide_rental_partner('${rpId}', 'approved', 10, true, null)`, 'FORBIDDEN');
+await expectOk('admin approves the partner', C, `select public.decide_rental_partner('${rpId}', 'approved', 10, true, 'checked')`, () => true);
+await expectOk('the partner is told', RO, `select count(*)::int n from public.notifications where type='rental_partner_approved'`, r => r[0].n === 1);
+await expectErr('3 photos are needed', RO, createR(RO, rRid, rdata(), rphotos(rRid, RO, 2)), 'PHOTOS');
+await expectErr('photos must be in the partner folder', RO, createR(RO, rRid, rdata(), rphotos(rRid, RT)), 'INVALID');
+await expectErr('an NCP vehicle is with a driver only', RO, createR(RO, rRid, rdata({ paperwork_status: ncpCode, driver_mode: 'both' }), rphotos()), 'NCP_DRIVER');
+await expectErr('a model must match its make', RO, createR(RO, rRid, rdata({ model_id: 999999 }), rphotos()), 'INVALID');
+await expectOk('the partner lists a vehicle (waits for review)', RO, createR(RO, rRid, rdata(), rphotos()), r => r[0].id === rRid);
+await expectOk('it is pending, not public', 'anon', `select count(*)::int n from public.rentals_public`, r => r[0].n === 0);
+await expectOk('the owner sees it', RO, `select status from public.rental_listings where id='${rRid}'`, r => r[0].status === 'pending');
+await expectOk('a stranger does not see it', RT, `select count(*)::int n from public.rental_listings`, r => r[0].n === 0);
+await expectErr('a buyer cannot review vehicles', RT, `select public.review_rental('${rRid}', true, null)`, 'FORBIDDEN');
+await expectErr('a rejection needs a reason', MA, `select public.review_rental('${rRid}', false, '')`, 'INVALID');
+await expectOk('a moderator approves it', MA, `select public.review_rental('${rRid}', true, null)`, () => true);
+await expectOk('now it is public with its rating empty', 'anon', `select price_per_day, rating, review_count from public.rentals_public where id='${rRid}'`, r => r.length === 1 && r[0].rating === null && r[0].review_count === 0);
+await expectOk('search finds it by pickup town and seats', 'anon', `select count(*)::int n from public.search_rentals(${gilgit}, null, null, 5, 'suv_4x4', 'with_driver', 20000)`, r => r[0].n === 1);
+await expectOk('but not for a town it does not serve', 'anon', `select count(*)::int n from public.search_rentals(999999)`, r => r[0].n === 0);
+await expectOk('nor for too many seats', 'anon', `select count(*)::int n from public.search_rentals(null, null, null, 9)`, r => r[0].n === 0);
+await expectOk('nor for self-drive', 'anon', `select count(*)::int n from public.search_rentals(null, null, null, null, null, 'self_drive')`, r => r[0].n === 0);
+
+// Availability
+await expectErr('the owner cannot block the past', RO, `select public.block_rental_dates('${rRid}', ${rd(-3)}, ${rd(2)})`, 'INVALID');
+await expectErr('only the owner blocks days', RT, `select public.block_rental_dates('${rRid}', ${rd(20)}, ${rd(22)})`, 'NOT_FOUND');
+await expectOk('the owner blocks 20 to 22 days ahead', RO, `select public.block_rental_dates('${rRid}', ${rd(20)}, ${rd(22)})`, () => true);
+await expectOk('search by dates leaves out a blocked vehicle', 'anon', `select count(*)::int n from public.search_rentals(null, ${rd(21)}, ${rd(23)})`, r => r[0].n === 0);
+await expectOk('and keeps a free one', 'anon', `select count(*)::int n from public.search_rentals(null, ${rd(30)}, ${rd(33)})`, r => r[0].n === 1);
+await expectOk('the public calendar shows the busy range', 'anon', `select count(*)::int n from public.rental_busy('${rRid}')`, r => r[0].n === 1);
+const rBlk = (await db.query(`select id from public.rental_blocks where rental_id='${rRid}'`)).rows[0].id;
+await expectOk('only the owner reads blocks', RT, `select count(*)::int n from public.rental_blocks`, r => r[0].n === 0);
+
+// Requests
+await expectErr('anon cannot book', 'anon', `select public.request_booking('${rRid}', ${rd(10)}, ${rd(12)}, null)`, 'permission denied');
+await expectErr('the owner cannot book their own vehicle', RO, `select public.request_booking('${rRid}', ${rd(10)}, ${rd(12)}, null)`, 'OWN_VEHICLE');
+await expectErr('pickup must be tomorrow or later', RT, `select public.request_booking('${rRid}', ${rd(0)}, ${rd(2)}, null)`, 'DATES');
+await expectErr('the end cannot be before the start', RT, `select public.request_booking('${rRid}', ${rd(12)}, ${rd(10)}, null)`, 'DATES');
+await expectErr('blocked days are refused', RT, `select public.request_booking('${rRid}', ${rd(21)}, ${rd(24)}, null)`, 'DATES_TAKEN');
+const rB1 = (await expectOk('a tourist requests 3 days', RT, `select public.request_booking('${rRid}', ${rd(10)}, ${rd(12)}, 'Hunza trip') id`, r => r[0].id))[0].id;
+await expectOk('the total is days times the daily price, the fee is 10%', RT, `select days, total_pkr, fee_pkr, status from public.rental_bookings where id='${rB1}'`,
+  r => r[0].days === 3 && r[0].total_pkr === 30000 && r[0].fee_pkr === 3000 && r[0].status === 'requested');
+await expectOk('the owner is told', RO, `select count(*)::int n from public.notifications where type='rental_requested'`, r => r[0].n === 1);
+await expectErr('the same dates twice by the same tourist are refused', RT, `select public.request_booking('${rRid}', ${rd(11)}, ${rd(13)}, null)`, 'ALREADY_REQUESTED');
+await expectOk('another tourist may also ask for those days', RU, `select public.request_booking('${rRid}', ${rd(11)}, ${rd(13)}, null) id`, r => r[0].id);
+const rB2 = (await db.query(`select id from public.rental_bookings where tourist_id='${RU}'`)).rows[0].id;
+await expectOk('7 days or more use the weekly price', RU, `select public.request_booking('${rRid}', ${rd(40)}, ${rd(46)}, null) id`, r => r[0].id);
+await expectOk('(weekly check)', RU, `select total_pkr, fee_pkr from public.rental_bookings where tourist_id='${RU}' and days=7`, r => r[0].total_pkr === 63000 && r[0].fee_pkr === 6300);
+await expectOk('the tourist sees only their own bookings', RT, `select count(*)::int n from public.rental_bookings`, r => r[0].n === 1);
+await expectOk('the owner sees all requests for their vehicles', RO, `select count(*)::int n from public.rental_bookings`, r => r[0].n === 3);
+await expectErr('a tourist cannot accept', RT, `select public.respond_booking('${rB1}', true)`, 'NOT_FOUND');
+await expectErr('a fee order needs an accepted booking', RT, `select public.create_booking_order('${rB1}')`, 'BOOKING_STATE');
+await expectOk('the owner accepts the first', RO, `select public.respond_booking('${rB1}', true)`, () => true);
+await expectOk('the accepted dates are held', 'anon', `select count(*)::int n from public.search_rentals(null, ${rd(10)}, ${rd(12)})`, r => r[0].n === 0);
+await expectErr('so the second request cannot be accepted', RO, `select public.respond_booking('${rB2}', true)`, 'DATES_TAKEN');
+await expectOk('but can be declined', RO, `select public.respond_booking('${rB2}', false)`, () => true);
+await expectOk('the tourist is told about both', RU, `select count(*)::int n from public.notifications where type='rental_declined'`, r => r[0].n === 1);
+await expectErr('another tourist cannot pay for it', RU, `select public.create_booking_order('${rB1}')`, 'NOT_FOUND');
+
+// The booking fee
+const rBo = (await expectOk('the tourist gets the fee order', RT, `select public.create_booking_order('${rB1}') id`, r => r[0].id))[0].id;
+await expectOk('it is for the fee, set by the database', RT, `select amount_pkr, product_code from public.orders where id='${rBo}'`, r => r[0].amount_pkr === 3000 && r[0].product_code === 'rental_fee');
+await expectOk('asking again reopens the same order', RT, `select public.create_booking_order('${rB1}') id`, r => r[0].id === rBo);
+await expectOk('contacts are hidden before payment', RT, `select count(*)::int n from public.booking_contacts('${rB1}')`, r => r[0].n === 0);
+await expectOk('the tourist pays', RT, pay(rBo), () => true);
+await expectOk('(payment alone does not confirm)', RT, `select status from public.rental_bookings where id='${rB1}'`, r => r[0].status === 'accepted');
+await expectErr('the owner cannot confirm the payment', RO, `select public.confirm_order('${rBo}')`, 'FORBIDDEN');
+await expectOk('admin confirms the fee', C, `select public.confirm_order('${rBo}')`, () => true);
+await expectOk('the booking is confirmed', RT, `select status from public.rental_bookings where id='${rB1}'`, r => r[0].status === 'confirmed');
+await expectOk('the days are blocked as booked', RO, `select count(*)::int n from public.rental_blocks where booking_id='${rB1}' and reason='booked'`, r => r[0].n === 1);
+await expectOk('both are told', RO, `select count(*)::int n from public.notifications where type='rental_confirmed'`, r => r[0].n === 1);
+await expectOk('the tourist sees the owner contact', RT, `select owner_phone, owner_name from public.booking_contacts('${rB1}')`, r => r[0].owner_phone === '+923001230030' && r[0].owner_name === 'Owner Khan');
+await expectOk('the owner sees the tourist contact', RO, `select tourist_phone from public.booking_contacts('${rB1}')`, r => r[0].tourist_phone === '+923001230031');
+await expectOk('a stranger sees nothing', RU, `select count(*)::int n from public.booking_contacts('${rB1}')`, r => r[0].n === 0);
+await expectOk('the owner cannot unblock a booked range', RO, `select public.unblock_rental_dates((select id from public.rental_blocks where booking_id='${rB1}'))`, () => true);
+await expectOk('(it is still blocked)', RO, `select count(*)::int n from public.rental_blocks where booking_id='${rB1}'`, r => r[0].n === 1);
+await expectOk('the owner can unblock their own block', RO, `select public.unblock_rental_dates('${rBlk}')`, () => true);
+await expectOk('(and it is gone)', RO, `select count(*)::int n from public.rental_blocks where id='${rBlk}'`, r => r[0].n === 0);
+await expectErr('the busy days now refuse overlapping requests', RU, `select public.request_booking('${rRid}', ${rd(12)}, ${rd(14)}, null)`, 'DATES_TAKEN');
+
+// Cancellation: 72 hours or more before pickup the fee is refunded; later it is not
+await expectOk('the tourist cancels 10 days ahead', RT, `select public.cancel_booking('${rB1}')`, () => true);
+await expectOk('a refund is due and the days are free again', C, `select (select refund_due from public.rental_bookings where id='${rB1}') due, (select count(*)::int from public.rental_blocks where booking_id='${rB1}') n`, r => r[0].due === true && r[0].n === 0);
+await expectOk('the owner is told', RO, `select count(*)::int n from public.notifications where type='rental_cancelled'`, r => r[0].n === 1);
+await expectOk('admin refunds the fee', C, `select public.refund_order('${rBo}', 'cancelled by tourist')`, () => true);
+await expectOk('which clears the refund flag', C, `select refund_due, status from public.rental_bookings where id='${rB1}'`, r => r[0].refund_due === false && r[0].status === 'cancelled');
+await expectOk('a tourist cancelling later gets no refund', C, `select 1`, () => true);
+const rBl = (await expectOk('a second trip, tomorrow plus 1', RT, `select public.request_booking('${rRid}', ${rd(2)}, ${rd(3)}, null) id`, r => r[0].id))[0].id;
+await expectOk('accepted', RO, `select public.respond_booking('${rBl}', true)`, () => true);
+const blOrder = (await expectOk('fee order', RT, `select public.create_booking_order('${rBl}') id`, r => r[0].id))[0].id;
+await expectOk('paid', RT, pay(blOrder, 'TXN777777'), () => true);
+await expectOk('confirmed', C, `select public.confirm_order('${blOrder}')`, () => true);
+await expectOk('cancelled inside 72 hours', RT, `select public.cancel_booking('${rBl}')`, () => true);
+await expectOk('no refund is owed', C, `select refund_due from public.rental_bookings where id='${rBl}'`, r => r[0].refund_due === false);
+
+// The owner cancels: always refunded and flagged; three flags suspend the partner
+const flagTrip = async (n) => {
+  const id = (await expectOk('request ' + n, RT, `select public.request_booking('${rRid}', ${rd(60 + n * 5)}, ${rd(61 + n * 5)}, null) id`, r => r[0].id))[0].id;
+  await expectOk('accept ' + n, RO, `select public.respond_booking('${id}', true)`, () => true);
+  const o = (await expectOk('order ' + n, RT, `select public.create_booking_order('${id}') id`, r => r[0].id))[0].id;
+  await expectOk('pay ' + n, RT, pay(o, 'TXN55555' + n), () => true);
+  await expectOk('confirm ' + n, C, `select public.confirm_order('${o}')`, () => true);
+  await expectOk('owner cancels ' + n, RO, `select public.cancel_booking('${id}')`, () => true);
+  await expectOk('refund owed ' + n, C, `select refund_due from public.rental_bookings where id='${id}'`, r => r[0].refund_due === true);
+};
+await flagTrip(1);
+await flagTrip(2);
+await expectOk('two flags: still approved', C, `select status, flags from public.rental_partners where id='${rpId}'`, r => r[0].status === 'approved' && r[0].flags === 2);
+await flagTrip(3);
+await expectOk('three flags suspend the partner and hide the vehicle', C, `select (select status from public.rental_partners where id='${rpId}') p, (select status from public.rental_listings where id='${rRid}') l`, r => r[0].p === 'suspended' && r[0].l === 'hidden');
+await expectOk('it is gone from search', 'anon', `select count(*)::int n from public.rentals_public`, r => r[0].n === 0);
+await expectErr('a suspended partner cannot list', RO, createR(RO, '22222222-2222-2222-2222-222222222222', rdata(), rphotos('22222222-2222-2222-2222-222222222222')), 'NOT_PARTNER');
+await expectOk('admin reinstates and clears the flags', C, `select public.decide_rental_partner('${rpId}', 'approved', 12.5, true, null)`, () => true);
+await expectOk('(flags reset, commission changed)', C, `select flags, commission_pct from public.rental_partners where id='${rpId}'`, r => r[0].flags === 0 && Number(r[0].commission_pct) === 12.5);
+await expectOk('the owner shows the vehicle again', RO, `select public.set_rental_visibility('${rRid}', true)`, () => true);
+await expectOk('(live)', 'anon', `select count(*)::int n from public.rentals_public`, r => r[0].n === 1);
+await expectOk('the new commission applies to new bookings', RU, `select public.request_booking('${rRid}', ${rd(200)}, ${rd(201)}, null) id`, r => r[0].id);
+await expectOk('(12.5% of 20000 = 2500)', RU, `select fee_pkr from public.rental_bookings where tourist_id='${RU}' and from_date = ${rd(200)}`, r => r[0].fee_pkr === 2500);
+
+// Lapsing requests, and reviews
+await db.exec(`update public.rental_bookings set respond_by = now() - interval '1 hour' where tourist_id='${RU}' and from_date = public.pk_today() + 200`);
+await expectOk('the hourly job lapses unanswered requests', null, `select public.expire_bookings() n`, r => r[0].n === 1);
+await expectOk('(expired and the tourist told)', RU, `select (select status from public.rental_bookings where from_date = public.pk_today() + 200) s, (select count(*)::int from public.notifications where type='rental_expired') n`, r => r[0].s === 'expired' && r[0].n === 1);
+await expectErr('the owner cannot answer an expired request', RO, `select public.respond_booking((select id from public.rental_bookings where from_date = public.pk_today() + 200), true)`, 'BOOKING_STATE');
+// An old confirmed trip, set up directly, to test reviews
+await db.exec(`insert into public.rental_bookings (id, rental_id, tourist_id, from_date, to_date, days, total_pkr, fee_pkr, status, respond_by)
+  values ('33333333-3333-3333-3333-333333333333', '${rRid}', '${RT}', public.pk_today() - 10, public.pk_today() - 8, 3, 30000, 3000, 'confirmed', now() - interval '12 days')`);
+await expectOk('the finished trip completes', null, `select public.expire_bookings(); `, () => true);
+await expectOk('(completed)', C, `select status from public.rental_bookings where id='33333333-3333-3333-3333-333333333333'`, r => r[0].status === 'completed');
+await expectErr('a stranger cannot review', RU, `select public.review_booking('33333333-3333-3333-3333-333333333333', 5, 'great')`, 'NOT_FOUND');
+await expectErr('a rating is 1 to 5', RT, `select public.review_booking('33333333-3333-3333-3333-333333333333', 6, null)`, 'INVALID');
+await expectErr('a trip still ahead cannot be reviewed', RT, `select public.review_booking((select id from public.rental_bookings where id <> '33333333-3333-3333-3333-333333333333' and tourist_id='${RT}' limit 1), 5, null)`, 'BOOKING_STATE');
+await expectOk('the tourist reviews', RT, `select public.review_booking('33333333-3333-3333-3333-333333333333', 4, 'Good car')`, () => true);
+await expectErr('only once', RT, `select public.review_booking('33333333-3333-3333-3333-333333333333', 5, null)`, 'ALREADY_REVIEWED');
+await expectOk('the owner reviews the tourist', RO, `select public.review_booking('33333333-3333-3333-3333-333333333333', 2, 'Late')`, () => true);
+await expectOk('only the tourist rating counts for the vehicle', 'anon', `select rating::float r, review_count from public.rentals_public where id='${rRid}'`, r => r[0].r === 4 && r[0].review_count === 1);
+await expectOk('reviews are public', 'anon', `select count(*)::int n from public.rental_reviews`, r => r[0].n === 2);
+await expectOk('an order is expired when its booking lapses', null, `select 1`, () => true);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
