@@ -80,6 +80,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
         <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
           <p>{t.brand}: {t.footer.tagline}</p>
           <p className="mt-1 space-x-3 rtl:space-x-reverse">
+            <Link href={`/${locale}/dealers`} className="underline">{t.footer.dealers}</Link>
             <Link href={`/${locale}/price-guide`} className="underline">{t.footer.priceGuide}</Link>
             <Link href={`/${locale}/terms`} className="underline">{t.footer.terms}</Link>
             <Link href={`/${locale}/privacy`} className="underline">{t.footer.privacy}</Link>

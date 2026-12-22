@@ -4,12 +4,12 @@ import { z } from "zod";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 
 export type PayErrorCode =
-  | "NOT_SIGNED_IN" | "NO_DEALER" | "BANNED" | "TOO_MANY_ORDERS" | "INVALID"
+  | "NOT_SIGNED_IN" | "NO_DEALER" | "NO_PLAN" | "BANNED" | "TOO_MANY_ORDERS" | "INVALID"
   | "ORDER_EXPIRED" | "ORDER_STATE" | "NOT_FOUND" | "GENERIC";
 
 export type PayResult<T = object> = ({ ok: true } & T) | { ok: false; code: PayErrorCode };
 
-const CODES: PayErrorCode[] = ["NO_DEALER", "BANNED", "TOO_MANY_ORDERS", "INVALID", "ORDER_EXPIRED", "ORDER_STATE", "NOT_FOUND"];
+const CODES: PayErrorCode[] = ["NO_DEALER", "NO_PLAN", "BANNED", "TOO_MANY_ORDERS", "INVALID", "ORDER_EXPIRED", "ORDER_STATE", "NOT_FOUND"];
 const toCode = (message?: string): PayErrorCode => CODES.find((c) => message?.includes(c)) ?? "GENERIC";
 
 /** Start (or reopen) an order for a plan, or a promotion of one of your ads. The price is set by the database, never by the browser. */

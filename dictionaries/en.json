@@ -257,7 +257,8 @@
     "tagline": "The car and bike marketplace for the north.",
     "terms": "Terms",
     "privacy": "Privacy",
-    "priceGuide": "Price guide"
+    "priceGuide": "Price guide",
+    "dealers": "Dealers"
   },
   "search": {
     "title": "Find a vehicle",
@@ -476,7 +477,17 @@
     "orderWaiting": "You have an unpaid order ({ref}).",
     "continuePay": "Continue to payment",
     "payments": "My payments",
-    "fallbackName": "Your dealership"
+    "fallbackName": "Your dealership",
+    "leads": "Buyer contacts",
+    "leadsLine": "{d7} taps on WhatsApp or Call in the last 7 days, {d30} in the last 30 days.",
+    "leadsSplit": "Last 30 days: {whatsapp} WhatsApp, {call} calls.",
+    "promoteTitle": "Promote your dealership",
+    "promoteBody": "Appear at the top of the dealer directory and in the dealer strip on the home page. {price} for {days} days.",
+    "promotedUntil": "Promoted until {date}.",
+    "premiumIncluded": "Your Premium plan already promotes your dealership while it runs.",
+    "promote": "Promote my dealership",
+    "promoteAgain": "Promote for another week",
+    "promoteNeedsPlan": "Choose a plan first. Promotion needs a running plan."
   },
   "pay": {
     "title": "Payment",
@@ -526,7 +537,8 @@
       "ORDER_STATE": "This order was already handled.",
       "NOT_FOUND": "Order not found.",
       "UPLOAD": "The screenshot could not be uploaded. Check your connection and try again.",
-      "GENERIC": "Something went wrong. Please try again."
+      "GENERIC": "Something went wrong. Please try again.",
+      "NO_PLAN": "Choose a dealer plan first. Promotion needs a running plan."
     },
     "ad": "Ad",
     "backToAds": "Back to My ads"
@@ -722,5 +734,16 @@
       "BANNED": "Your account cannot do this.",
       "GENERIC": "Something went wrong. Please try again."
     }
+  },
+  "dealers": {
+    "title": "Dealers",
+    "intro": "Car and bike dealers in Gilgit-Baltistan and the north.",
+    "town": "Town",
+    "allTowns": "All towns",
+    "show": "Show",
+    "none": "No dealers here yet.",
+    "promoted": "Promoted",
+    "strip": "Dealers",
+    "all": "All dealers"
   }
 }

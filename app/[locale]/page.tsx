@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { getDictionary, getLocale } from "./dictionaries";
-import { getFeaturedListings, getLatestListings } from "@/lib/data";
+import { getFeaturedListings, getLatestListings, getPromotedDealers, getReferenceData } from "@/lib/data";
+import { localName } from "@/lib/options";
+import { DealerCard } from "@/components/DealerCard";
 import { ListingCard } from "@/components/ListingCard";
 
 export default async function HomePage() {
-  const [t, locale, latest, featured] = await Promise.all([getDictionary(), getLocale(), getLatestListings(), getFeaturedListings()]);
+  const [t, locale, latest, featured, dealers, ref] = await Promise.all([getDictionary(), getLocale(), getLatestListings(), getFeaturedListings(), getPromotedDealers(), getReferenceData()]);
   const promoLabels = { featured: t.listing.featured, promoted: t.listing.promoted };
   const trust = [
     { title: t.home.trust.statusTitle, body: t.home.trust.statusBody },
@@ -47,6 +49,25 @@ export default async function HomePage() {
               <ListingCard key={l.id} listing={l} locale={locale} noPhotoLabel={t.listing.noPhoto} soldLabel={t.listing.sold} verifiedLabel={t.dealer.verified} dealerLabel={t.listing.dealer} promoLabels={promoLabels} />
             ))}
           </div>
+        </section>
+      )}
+
+      {dealers.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold">{t.dealers.strip}</h2>
+            <Link href={`/${locale}/dealers`} className="text-sm text-brand underline">{t.dealers.all}</Link>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {dealers.map((x) => {
+              const tw = ref.towns.find((y) => y.id === x.town_id);
+              return (
+                <li key={x.slug}>
+                  <DealerCard href={`/${locale}/dealer/${x.slug}`} name={x.name} town={tw ? localName(tw, locale) : undefined} verified={x.verified} promoted verifiedLabel={t.dealer.verified} promotedLabel={t.dealers.promoted} />
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
