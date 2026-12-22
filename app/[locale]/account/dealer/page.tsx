@@ -41,13 +41,15 @@ async function View() {
   }
 
   const nowIso = new Date().toISOString();
-  const [{ data: plans }, { data: subs }, { data: ads }, { data: free }, { data: open }, { data: leadStats }] = await Promise.all([
+  const [{ data: plans }, { data: subs }, { data: ads }, { data: free }, { data: open }, { data: leadStats }, { data: promoRows }, { data: promoProduct }] = await Promise.all([
     supabase.from("products").select("code, kind, name_en, name_ur, price_pkr, duration_days, listing_limit").eq("kind", "plan").order("sort"),
     supabase.from("dealer_subscriptions").select("product_code, listing_limit, starts_at, ends_at").eq("dealer_id", dealer.id).gt("ends_at", nowIso).order("ends_at", { ascending: false }),
     supabase.from("listings").select("id").eq("owner_id", user.id).in("status", ["pending", "live"]),
     supabase.from("settings").select("value").eq("key", "free_ad_limit").maybeSingle(),
     supabase.from("orders").select("id, ref_code").eq("user_id", user.id).in("status", ["awaiting_payment", "rejected"]).gt("expires_at", nowIso).order("created_at", { ascending: false }).limit(1),
     supabase.rpc("dealer_lead_stats", { p_dealer: dealer.id }),
+    supabase.from("dealer_promotions").select("ends_at").eq("dealer_id", dealer.id).gt("ends_at", nowIso).order("ends_at", { ascending: false }).limit(1),
+    supabase.from("products").select("price_pkr, duration_days").eq("code", "promo_dealer").maybeSingle(),
   ]);
 
   const products = (plans ?? []) as Product[];
@@ -86,6 +88,20 @@ async function View() {
           <h2 className="font-semibold">{p.leads}</h2>
           <p className="text-sm text-stone-600">{fill(p.leadsLine, { d7: String((leadStats as LeadStats).d7), d30: String((leadStats as LeadStats).d30) })}</p>
           <p className="text-xs text-stone-500">{fill(p.leadsSplit, { whatsapp: String((leadStats as LeadStats).whatsapp30), call: String((leadStats as LeadStats).call30) })}</p>
+        </section>
+      )}
+
+      {promoProduct && (
+        <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4">
+          <h2 className="font-semibold">{p.promoteTitle}</h2>
+          <p className="text-sm">{fill(p.promoteBody, { price: formatRupees(promoProduct.price_pkr), days: String(promoProduct.duration_days) })}</p>
+          {promoRows?.[0] && <p className="text-sm font-medium">{fill(p.promotedUntil, { date: formatDate(promoRows[0].ends_at as string, locale) })}</p>}
+          {activeProduct?.code === "plan_premium" && <p className="text-sm">{p.premiumIncluded}</p>}
+          {activeProduct ? (
+            <PlanPicker locale={locale} productCode="promo_dealer" errors={t.pay.errors} primary label={promoRows?.[0] ? p.promoteAgain : p.promote} />
+          ) : (
+            <p className="text-sm text-stone-600">{p.promoteNeedsPlan}</p>
+          )}
         </section>
       )}
 

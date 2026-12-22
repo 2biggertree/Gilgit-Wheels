@@ -211,3 +211,25 @@ export async function getPriceGuide(modelId: number, year: number): Promise<Pric
   if (error) throw error;
   return (data ?? []) as PriceGuideRow[];
 }
+
+export type DirectoryDealer = { slug: string; name: string; town_id: number; verified: boolean; promoted: boolean };
+
+/** Dealers with a running plan, promoted ones first. Optionally only one town. */
+export async function getDealerDirectory(townId?: number, limit = 100): Promise<DirectoryDealer[]> {
+  "use cache";
+  cacheTag(TAGS.listings);
+  cacheLife("minutes");
+
+  const db = createSupabasePublic();
+  if (!db) return [];
+  let q = db.from("dealer_directory").select("slug, name, town_id, verified, promoted");
+  if (townId) q = q.eq("town_id", townId);
+  const { data, error } = await q.order("promoted", { ascending: false }).order("name").limit(limit);
+  if (error) throw error;
+  return (data ?? []) as DirectoryDealer[];
+}
+
+/** Promoted dealers for the home-page strip. */
+export async function getPromotedDealers(limit = 6): Promise<DirectoryDealer[]> {
+  return (await getDealerDirectory()).filter((d) => d.promoted).slice(0, limit);
+}

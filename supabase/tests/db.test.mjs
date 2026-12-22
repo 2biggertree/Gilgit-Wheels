@@ -883,5 +883,35 @@ await expectOk('staff can', MA, `select public.dealer_lead_stats('${dealerH}') s
 await db.exec(`insert into public.lead_events (listing_id, kind, created_at) values ('${leadAd}', 'call', now() - interval '20 days')`);
 await expectOk('older leads count only in the 30-day number', C, `select public.admin_dashboard() d`, r => r[0].d.windows['7'].leads === 2 && r[0].d.windows['30'].leads === 3);
 
+// ---------------------------------------------------------------------------
+// Promoted dealership profile
+// ---------------------------------------------------------------------------
+const PD = '00000000-0000-0000-0000-000000000028';
+const PE = '00000000-0000-0000-0000-000000000029';
+await db.exec(`insert into auth.users (id, phone) values ('${PD}','923008888883'), ('${PE}','923008888884');
+  insert into public.dealers (owner_id, slug, name, town_id, whatsapp) values ('${PD}', 'promo-motors', 'Promo Motors', ${gilgit}, '+923001230028'), ('${PE}', 'plain-motors', 'Plain Motors', ${gilgit}, '+923001230029');`);
+const pdDealer = (await db.query(`select id from public.dealers where owner_id='${PD}'`)).rows[0].id;
+const payDealer = async (who, id) => { await expectOk('submit', who, pay(id)); await expectOk('confirm', C, `select public.confirm_order('${id}')`); };
+await expectErr('a buyer without a dealer profile cannot buy it', LV, `select public.create_order('promo_dealer')`, 'NO_DEALER');
+await expectErr('a dealer without a running plan cannot buy it', PD, `select public.create_order('promo_dealer')`, 'NO_PLAN');
+await payDealer(PD, await newOrder(PD, 'plan_basic'));
+await payDealer(PE, await newOrder(PE, 'plan_premium'));
+await expectOk('the directory lists dealers with a plan, not promoted yet', 'anon', `select slug, promoted from public.dealer_directory where slug in ('promo-motors','plain-motors') order by slug`,
+  r => r.length === 2 && r[0].slug === 'plain-motors' && r[0].promoted === true && r[1].slug === 'promo-motors' && r[1].promoted === false);
+const po = await newOrder(PD, 'promo_dealer');
+await expectOk('the price is the product price', PD, `select amount_pkr from public.orders where id='${po}'`, r => r[0].amount_pkr === 2000);
+await expectOk('an unpaid promotion does nothing', 'anon', `select promoted from public.dealer_directory where slug='promo-motors'`, r => r[0].promoted === false);
+await payDealer(PD, po);
+await expectOk('after confirmation the dealer is promoted', 'anon', `select promoted from public.dealer_directory where slug='promo-motors'`, r => r[0].promoted === true);
+await expectOk('for 7 days', PD, `select extract(epoch from (ends_at - starts_at))/86400 d from public.dealer_promotions where dealer_id='${pdDealer}'`, r => Number(r[0].d) === 7);
+const po2 = await newOrder(PD, 'promo_dealer');
+await payDealer(PD, po2);
+await expectOk('a second promotion starts when the first ends', PD, `select count(*)::int n, max(extract(epoch from (ends_at - now()))/86400) d from public.dealer_promotions where dealer_id='${pdDealer}'`, r => r[0].n === 2 && Number(r[0].d) > 13.9);
+await expectOk('other dealers cannot read the promotion rows', PE, `select count(*)::int n from public.dealer_promotions`, r => r[0].n === 0);
+await expectOk('refunding ends the promotion', C, `select public.refund_order('${po2}', 'test'), public.refund_order('${po}', 'test')`, () => true);
+await expectOk('and the dealer is no longer promoted', 'anon', `select promoted from public.dealer_directory where slug='promo-motors'`, r => r[0].promoted === false);
+await db.exec(`update public.dealer_subscriptions set starts_at = now() - interval '40 days', ends_at = now() - interval '10 days' where dealer_id='${pdDealer}'`);
+await expectOk('a dealer whose plan ended leaves the directory', 'anon', `select count(*)::int n from public.dealer_directory where slug='promo-motors'`, r => r[0].n === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
