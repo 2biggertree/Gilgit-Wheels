@@ -19,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.meta.title, template: `%s · ${t.brand}` },
     description: t.meta.description,
     applicationName: t.brand,
+    ...(process.env.NEXT_PUBLIC_SITE_URL ? { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL) } : {}),
     icons: { apple: "/icons/apple-touch-icon.png" },
     appleWebApp: { capable: true, title: t.brand, statusBarStyle: "default" },
     alternates: { languages: { en: "/en", ur: "/ur" } },

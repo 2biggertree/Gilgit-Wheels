@@ -1,5 +1,7 @@
 "use server";
 
+import { updateTag } from "next/cache";
+import { TAGS } from "@/lib/data";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -32,7 +34,12 @@ export async function reportListing(data: z.input<typeof input>): Promise<Report
     details: parsed.data.details || null,
     ip_hash: ipHash,
   });
-  if (!error) return { ok: true };
+  if (!error) {
+    // The third open report hides the ad: drop the cached copies so it goes at once.
+    updateTag(TAGS.listings);
+    updateTag(TAGS.listing(parsed.data.listingId));
+    return { ok: true };
+  }
   if (error.message.includes("REPORT_RATE_LIMIT")) return { ok: false, code: "REPORT_RATE_LIMIT" };
   if (error.message.includes("REPORT_DUPLICATE")) return { ok: false, code: "REPORT_DUPLICATE" };
   return { ok: false, code: "GENERIC" };

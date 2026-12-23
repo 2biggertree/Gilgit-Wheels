@@ -10,6 +10,7 @@ import { PayFeeButton } from "@/components/PayFeeButton";
 import { feeFor, parseTiers } from "@/lib/fees";
 import { MyAdActions } from "@/components/MyAdActions";
 import { MyAdRow } from "@/components/MyAdRow";
+import { AdStats, type AdStatsRow } from "@/components/AdStats";
 import type { ListingStatus } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -41,6 +42,7 @@ type Row = {
   expires_at: string | null;
   rejection_code: string | null;
   rejection_note: string | null;
+  reports_hidden_at: string | null;
   makes: { name: string } | null;
   models: { name: string } | null;
   listing_photos: { thumb_path: string; position: number }[];
@@ -63,7 +65,7 @@ async function MyAdsList() {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase!
     .from("listings")
-    .select("id, status, fee_status, year, variant, price_pkr, expires_at, rejection_code, rejection_note, makes(name), models(name), listing_photos(thumb_path, position)")
+    .select("id, status, fee_status, year, variant, price_pkr, expires_at, rejection_code, rejection_note, reports_hidden_at, makes(name), models(name), listing_photos(thumb_path, position)")
     .eq("owner_id", user.id)
     .neq("status", "deleted")
     .order("created_at", { ascending: false })
@@ -72,6 +74,9 @@ async function MyAdsList() {
 
   const { data: hiddenRows } = await supabase!.from("my_hidden_ads").select("listing_id");
   const overLimit = new Set((hiddenRows ?? []).map((r) => r.listing_id as string));
+
+  const { data: statRows } = await supabase!.rpc("my_ad_stats");
+  const stats = new Map(((statRows ?? []) as AdStatsRow[]).map((r) => [r.listing_id, r]));
 
   // Ads still waiting for their fee: is a payment already with us, or does the seller still have to pay?
   const unpaidIds = data.filter((a) => a.status === "pending" && a.fee_status === "unpaid").map((a) => a.id);
@@ -117,7 +122,7 @@ async function MyAdsList() {
               thumb={cover ? photoUrl(cover.thumb_path) : undefined}
               title={title}
               price={formatPrice(ad.price_pkr, locale)}
-              status={overLimit.has(ad.id) ? t.myAds.planHidden : unpaid ? (checkingOrder ? t.myAds.feeChecking : t.myAds.feeNeeded) : t.myAds.status[ad.status]}
+              status={overLimit.has(ad.id) ? t.myAds.planHidden : unpaid ? (checkingOrder ? t.myAds.feeChecking : t.myAds.feeNeeded) : ad.reports_hidden_at ? t.myAds.reportHidden : t.myAds.status[ad.status]}
               tone={overLimit.has(ad.id) ? "bg-amber-100 text-amber-900" : unpaid && checkingOrder ? "bg-sky-100 text-sky-900" : STATUS_TONE[ad.status]}
             >
               {unpaid && (
@@ -141,6 +146,7 @@ async function MyAdsList() {
               {daysLeft !== null && daysLeft <= 7 && (
                 <p className="text-sm text-amber-900">{daysLeft <= 0 ? t.myAds.expiresToday : fill(t.myAds.expiresIn, { n: String(daysLeft) })}</p>
               )}
+              {!unpaid && stats.has(ad.id) && <AdStats s={stats.get(ad.id)!} t={t.myAds.stats} />}
               <MyAdActions id={ad.id} locale={locale} status={ad.status} canRenew={ad.status === "expired" || (daysLeft !== null && daysLeft <= 7)} t={t.myAds} errorsT={t.errors} />
             </MyAdRow>
           );

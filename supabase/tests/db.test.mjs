@@ -44,7 +44,9 @@ begin
   end if;
   return new;
 end $$;
-create trigger zz_test_free before insert on public.listings for each row execute function public.zz_test_free();`);
+create trigger zz_test_free before insert on public.listings for each row execute function public.zz_test_free();
+-- Most tests post ads without a chassis number; the rule has its own tests at the end.
+alter table public.listings disable trigger listings_require_chassis;`);
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
@@ -191,6 +193,8 @@ await expectOk('direct photo delete also re-queues', D, `select status from publ
 
 
 // Report limits
+// The rate limit tests pile reports on one ad; auto-hiding has its own tests at the end.
+await db.exec('alter table public.reports disable trigger reports_autohide');
 const rl = (h) => `insert into public.reports (listing_id, reason, ip_hash) values ('${a1id}', 'scam', '${h}')`;
 await expectOk('report from new ip ok', 'anon', rl('h1'));
 await expectErr('same ip cannot report same ad twice in a day', 'anon', rl('h1'), 'REPORT_DUPLICATE');
@@ -198,6 +202,7 @@ for (const h of ['h2', 'h3', 'h4', 'h5']) await expectOk('report from ' + h, 'an
 await expectOk('open reports counted', C, `select count(*)::int n from public.reports where status='open'`, r => r[0].n >= 6);
 await expectOk('admin resolves report (logged)', C,
   `update public.reports set status='actioned' where ip_hash='h2' returning resolved_by`, r => r[0].resolved_by === C);
+await db.exec('alter table public.reports enable trigger reports_autohide');
 await expectOk('resolution log exists', C, `select count(*)::int n from public.admin_log where action='report_actioned'`, r => r[0].n === 1);
 
 // Sign-up details
@@ -1073,6 +1078,49 @@ await expectOk('the owner reviews the tourist', RO, `select public.review_bookin
 await expectOk('only the tourist rating counts for the vehicle', 'anon', `select rating::float r, review_count from public.rentals_public where id='${rRid}'`, r => r[0].r === 4 && r[0].review_count === 1);
 await expectOk('reviews are public', 'anon', `select count(*)::int n from public.rental_reviews`, r => r[0].n === 2);
 await expectOk('an order is expired when its booking lapses', null, `select 1`, () => true);
+
+// ------------------------------------------------------------ acceptance fixes
+await db.exec('alter table public.listings enable trigger listings_require_chassis');
+const AX = 'aaaaaaaa-0000-0000-0000-0000000000a1';
+await db.exec(`insert into auth.users (id, email) values ('${AX}','acc@example.com')`);
+await db.exec(`update public.profiles set whatsapp='+923009998877' where id='${AX}'`);
+await expectErr('a new ad needs a chassis number', AX, ins(AX, 'custom_paid', gilgit, null), 'CHASSIS_REQUIRED');
+await expectErr('a blank chassis number does not count', AX, ins(AX, 'custom_paid', gilgit, '  - '), 'CHASSIS_REQUIRED');
+const acc = (await expectOk('with one it is accepted', AX, ins(AX, 'custom_paid', gilgit, 'ACC-0001'), r => r.length === 1))[0].id;
+await expectErr('it cannot be removed afterwards', AX, `update public.listings set chassis_no=null where id='${acc}'`, 'CHASSIS_REQUIRED');
+await expectOk('admin approves it', C, `update public.listings set status='live' where id='${acc}' returning status`, r => r[0].status === 'live');
+
+const rep3 = (h) => `insert into public.reports (listing_id, reason, ip_hash) values ('${acc}', 'fake', '${h}')`;
+const state = `select status, reports_hidden_at from public.listings where id='${acc}'`;
+await expectOk('first report', 'anon', rep3('acc-1'));
+await expectOk('second report', 'anon', rep3('acc-2'));
+await expectOk('(still live after two)', null, state, r => r[0].status === 'live');
+await expectOk('third report', 'anon', rep3('acc-3'));
+await expectOk('(three reports hide the ad)', null, state, r => r[0].status === 'hidden' && r[0].reports_hidden_at);
+await expectOk('(logged)', null, `select count(*)::int n from public.admin_log where action='listing_auto_hidden' and target_id='${acc}'`, r => r[0].n === 1);
+await expectOk('(seller told)', AX, `select count(*)::int n from public.notifications where type='ad_hidden'`, r => r[0].n === 1);
+await expectErr('the seller cannot put it back', AX, `update public.listings set status='live' where id='${acc}'`, 'STATUS_CHANGE_NOT_ALLOWED');
+await expectOk('the seller cannot clear the marker', AX, `update public.listings set reports_hidden_at=null where id='${acc}' returning reports_hidden_at`, r => r[0].reports_hidden_at);
+await expectOk('admin dismisses one', C, `update public.reports set status='dismissed' where listing_id='${acc}' and ip_hash='acc-1'`);
+await expectOk('(still hidden while reports are open)', null, state, r => r[0].status === 'hidden');
+await expectOk('admin dismisses the rest', C, `update public.reports set status='dismissed' where listing_id='${acc}' and status='open'`);
+await expectOk('(the ad is back)', null, state, r => r[0].status === 'live' && r[0].reports_hidden_at === null);
+for (const h of ['acc-4', 'acc-5', 'acc-6']) await expectOk('new report ' + h, 'anon', rep3(h));
+await expectOk('admin upholds one', C, `update public.reports set status='actioned' where listing_id='${acc}' and ip_hash='acc-4'`);
+await expectOk('and dismisses the others', C, `update public.reports set status='dismissed' where listing_id='${acc}' and status='open'`);
+await expectOk('(an upheld report keeps it hidden)', null, state, r => r[0].status === 'hidden');
+await expectOk('admin restores it by hand', C, `update public.listings set status='live' where id='${acc}' returning reports_hidden_at`, r => r[0].reports_hidden_at === null);
+
+await expectOk('a visitor views the ad', 'anon', `select public.log_view('${acc}')`);
+await expectOk('and again', 'anon', `select public.log_view('${acc}')`);
+await expectOk('the seller viewing does not count', AX, `select public.log_view('${acc}')`);
+await expectOk('a WhatsApp tap', 'anon', `select public.log_lead('${acc}', 'whatsapp')`);
+await expectOk('someone saves it', B, `insert into public.favourites (listing_id) values ('${acc}')`);
+await expectOk('the seller sees the numbers', AX, `select * from public.my_ad_stats() where listing_id='${acc}'`,
+  r => r[0].views7 === 2 && r[0].views30 === 2 && r[0].whatsapp30 === 1 && r[0].call30 === 0 && r[0].fav7 === 1);
+await expectOk('others get nothing about it', A, `select count(*)::int n from public.my_ad_stats() where listing_id='${acc}'`, r => r[0].n === 0);
+await expectErr('anon cannot read stats', 'anon', `select * from public.my_ad_stats()`, 'permission denied');
+await expectOk('the view counters are not readable directly', AX, `select count(*)::int n from public.listing_views`, r => r[0].n === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

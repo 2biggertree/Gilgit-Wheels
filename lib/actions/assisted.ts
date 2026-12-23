@@ -2,11 +2,11 @@
 
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { MAX_PHOTOS } from "@/lib/options";
+import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/options";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { TAGS } from "@/lib/data";
 import { normalizePkMobile } from "@/lib/phone";
-import { listingFields, photoRef, toErrorCode, type ListingErrorCode } from "@/lib/validation";
+import { listingFields, requiredChassis, photoRef, toErrorCode, type ListingErrorCode } from "@/lib/validation";
 
 export type AssistedResult =
   | { ok: true; id: string; token: string; phone: string; name: string }
@@ -14,9 +14,10 @@ export type AssistedResult =
 
 const assistedListing = listingFields.extend({
   id: z.uuid(),
+  chassis_no: requiredChassis,
   whatsapp: z.string().trim().min(10).max(20),
   sellerName: z.string().trim().min(1).max(80),
-  photos: z.array(photoRef).min(1).max(MAX_PHOTOS),
+  photos: z.array(photoRef).min(MIN_PHOTOS).max(MAX_PHOTOS),
 });
 
 const fail = (code: ListingErrorCode) => ({ ok: false as const, code });

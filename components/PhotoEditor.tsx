@@ -6,7 +6,7 @@ import { resizePhoto, extFor, type Resized } from "@/lib/images";
 import { updatePhotos } from "@/lib/actions/listings";
 import { fill } from "@/lib/i18n";
 import { photoUrl } from "@/lib/format";
-import { MAX_PHOTOS } from "@/lib/options";
+import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/options";
 import type { PhotoRef } from "@/lib/validation";
 import type { ListingPhoto } from "@/lib/types";
 import type { Dictionary } from "@/app/[locale]/dictionaries";
@@ -71,7 +71,7 @@ export function PhotoEditor({
   }
 
   async function save() {
-    if (items.length === 0) return setMessage({ ok: false, text: t.photos.needOne });
+    if (items.length < MIN_PHOTOS) return setMessage({ ok: false, text: t.photos.needOne });
     const supabase = getSupabaseBrowser();
     if (!supabase) return setMessage({ ok: false, text: errorsT.NOT_SIGNED_IN });
     setBusy(true);
