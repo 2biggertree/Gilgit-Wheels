@@ -75,13 +75,16 @@ describe("listing validation", () => {
     expect(r.data).not.toHaveProperty("status");
   });
 
-  it("new listing needs at least one photo and a uuid", () => {
+  it("new listing needs three photos, a chassis number, WhatsApp and a uuid", () => {
     const id = "6f1c2b0e-8a4d-4c1e-9b7a-2d3e4f5a6b7c";
-    const photo = { position: 0, path: "u/l/0.webp", thumb_path: "u/l/0_t.webp", width: 1280, height: 960 };
-    expect(newListing.safeParse({ ...validFields, id, whatsapp: "03001234567", photos: [] }).success).toBe(false);
-    expect(newListing.safeParse({ ...validFields, id: "nope", whatsapp: "03001234567", photos: [photo] }).success).toBe(false);
-    expect(newListing.safeParse({ ...validFields, id, photos: [photo] }).success).toBe(false); // WhatsApp number required
-    expect(newListing.safeParse({ ...validFields, id, whatsapp: "03001234567", photos: [photo] }).success).toBe(true);
+    const photos = [0, 1, 2].map((position) => ({ position, path: `u/l/${position}.webp`, thumb_path: `u/l/${position}_t.webp`, width: 1280, height: 960 }));
+    const ad = { ...validFields, chassis_no: "ABC-123", id, whatsapp: "03001234567", photos };
+    expect(newListing.safeParse(ad).success).toBe(true);
+    expect(newListing.safeParse({ ...ad, photos: photos.slice(0, 2) }).success).toBe(false);
+    expect(newListing.safeParse({ ...ad, chassis_no: null }).success).toBe(false);
+    expect(newListing.safeParse({ ...ad, chassis_no: " - " }).success).toBe(false);
+    expect(newListing.safeParse({ ...ad, id: "nope" }).success).toBe(false);
+    expect(newListing.safeParse({ ...ad, whatsapp: undefined }).success).toBe(false);
   });
 });
 

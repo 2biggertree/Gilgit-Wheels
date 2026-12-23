@@ -27,6 +27,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/[locale]
     <section className="space-y-3">
       <ErrorNote error={typeof sp.error === "string" ? sp.error : undefined} />
       <h2 className="font-semibold">Open reports ({rows.length})</h2>
+      <p className="text-sm text-stone-500">Three open reports hide an ad automatically. Dismiss all of its reports to put it back; upholding any one keeps it hidden.</p>
       {rows.length === 0 && <p className="text-stone-500">No open reports.</p>}
       <ul className="space-y-3">
         {rows.map((r) => (

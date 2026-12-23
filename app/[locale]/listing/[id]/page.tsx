@@ -12,6 +12,9 @@ import { FavouriteButton } from "@/components/FavouriteButton";
 import { LeadLink } from "@/components/LeadLink";
 import { Gallery } from "@/components/Gallery";
 import { ReportForm } from "@/components/ReportForm";
+import { JsonLd } from "@/components/JsonLd";
+import { alternates, siteUrl } from "@/lib/seo";
+import { ViewTracker } from "@/components/ViewTracker";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/listing/[id]">): Promise<Metadata> {
@@ -25,7 +28,9 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/listing/
   return {
     title,
     description: `${place} · ${status}${l.description ? ` · ${l.description.slice(0, 140)}` : ""}`,
-    openGraph: { title, images: data.photos[0] ? [photoUrl(data.photos[0].path)] : [] },
+    alternates: alternates(locale, `/listing/${l.id}`),
+    // The share image comes from opengraph-image.tsx beside this file.
+    openGraph: { title, type: "website" },
   };
 }
 
@@ -57,7 +62,6 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
   const title = carTitle(l);
   const price = formatPrice(l.price_pkr, locale);
   const sold = l.status === "sold";
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const message = fill(tl.whatsappMessage, { car: title, price, url: `${siteUrl}/${locale}/listing/${l.id}` });
 
   const specs: [string, React.ReactNode][] = [
@@ -79,6 +83,30 @@ async function ListingView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <article className="space-y-5 pb-20">
+      <ViewTracker listingId={l.id} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": l.body_type === "bike" ? "Motorcycle" : "Car",
+          name: title,
+          description: l.description ?? undefined,
+          image: photos.map((p) => photoUrl(p.path)),
+          brand: { "@type": "Brand", name: l.make_name },
+          model: l.model_name,
+          vehicleModelDate: String(l.year),
+          mileageFromOdometer: l.mileage_km != null ? { "@type": "QuantitativeValue", value: l.mileage_km, unitCode: "KMT" } : undefined,
+          color: l.colour ?? undefined,
+          offers: {
+            "@type": "Offer",
+            price: l.price_pkr,
+            priceCurrency: "PKR",
+            itemCondition: "https://schema.org/UsedCondition",
+            availability: `https://schema.org/${sold ? "SoldOut" : "InStock"}`,
+            url: `${siteUrl}/${locale}/listing/${l.id}`,
+            areaServed: `${l.town_en}, ${l.district_en}`,
+          },
+        }}
+      />
       {photos.length > 0 && (
         <Gallery
           labels={{ prev: t.search.prev, next: t.search.next, enlarge: tl.enlarge, close: tl.close }}

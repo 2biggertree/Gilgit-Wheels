@@ -99,7 +99,7 @@
     "select": "Select…",
     "optional": "optional",
     "photos": {
-      "hint": "Add up to {max} photos. The first photo must show the whole vehicle.",
+      "hint": "Add at least {min} photos, up to {max}. The first photo must show the whole vehicle.",
       "add": "Add photos",
       "processing": "Preparing photos…",
       "uploading": "Uploading photo {n} of {total}…",
@@ -110,7 +110,7 @@
       "save": "Save photos",
       "saved": "Photos saved.",
       "requeued": "Photos saved. Your ad will go live again after a quick check.",
-      "needOne": "Keep at least one photo.",
+      "needOne": "Keep at least 3 photos.",
       "changeNote": "Changing photos sends a live ad back for a quick review."
     },
     "fields": {
@@ -172,7 +172,9 @@
       "unclaimed": "Not claimed yet",
       "newLink": "New claim link",
       "linkFailed": "Could not make a link."
-    }
+    },
+    "draftRestored": "Your unfinished ad is back.",
+    "draftDiscard": "Start again"
   },
   "errors": {
     "NOT_SIGNED_IN": "Please log in again.",
@@ -189,7 +191,8 @@
     "UPLOAD": "A photo failed to upload. Check your connection and try again.",
     "AD_LIMIT": "You have reached the limit of active ads. Dealers can post more with a plan (My account, Dealer plan).",
     "RENEW_NOT_ALLOWED": "This ad can only be renewed in its last 7 days or after it expires.",
-    "FEE_TIER": "You paid the posting fee for a lower price. Keep the price lower, or post a new ad."
+    "FEE_TIER": "You paid the posting fee for a lower price. Keep the price lower, or post a new ad.",
+    "CHASSIS_REQUIRED": "Enter the chassis or frame number."
   },
   "listing": {
     "price": "Price",
@@ -251,7 +254,17 @@
     "feeNeededNote": "Pay the {fee} posting fee so your ad can be reviewed. Until then it is not shown.",
     "feeCheckingNote": "We have your payment details and are checking them. Your ad goes to review once we confirm.",
     "payFee": "Pay {fee}",
-    "viewPayment": "View payment"
+    "viewPayment": "View payment",
+    "stats": {
+      "title": "Buyer activity",
+      "d7": "7 days",
+      "d30": "30 days",
+      "views": "Views",
+      "whatsapp": "WhatsApp taps",
+      "calls": "Call taps",
+      "favourites": "Saved"
+    },
+    "reportHidden": "Hidden after reports"
   },
   "footer": {
     "tagline": "The car and bike marketplace for the north.",

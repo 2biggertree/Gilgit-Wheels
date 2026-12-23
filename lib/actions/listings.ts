@@ -2,7 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { MAX_PHOTOS } from "@/lib/options";
+import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/options";
 import { createSupabaseServer, getSessionUser } from "@/lib/supabase/server";
 import { TAGS } from "@/lib/data";
 import { normalizePkMobile } from "@/lib/phone";
@@ -50,6 +50,18 @@ export async function createListing(input: NewListing): Promise<ActionResult<{ i
     photos.some((p) => !p.path.startsWith(prefix) || !p.thumb_path.startsWith(prefix))
   ) {
     return fail("INVALID");
+  }
+
+  // The same ad sent again (the first reply was lost on a weak connection): it is already there.
+  const { data: existing } = await supabase.from("listings").select("id, status, fee_status").eq("id", id).eq("owner_id", user.id).maybeSingle();
+  if (existing && existing.status !== "deleted") {
+    refresh(id);
+    let payOrder: string | undefined;
+    if (existing.fee_status === "unpaid") {
+      const { data: orderId } = await supabase.rpc("create_order", { p_product: "ad_fee", p_listing: id });
+      if (typeof orderId === "string") payOrder = orderId;
+    }
+    return { ok: true, id, status: existing.status, payOrder };
   }
 
   // Remember the seller's WhatsApp number: buyers are sent there from the ad.
@@ -151,7 +163,7 @@ export async function updatePhotos(id: string, input: PhotoRef[]): Promise<Actio
   const supabase = await createSupabaseServer();
   if (!user || !supabase) return fail("NOT_SIGNED_IN");
 
-  const parsed = z.array(photoRef).min(1).max(MAX_PHOTOS).safeParse(input);
+  const parsed = z.array(photoRef).min(MIN_PHOTOS).max(MAX_PHOTOS).safeParse(input);
   if (!parsed.success || !z.uuid().safeParse(id).success) return fail("INVALID");
 
   const { data: before } = await supabase.from("listing_photos").select("path, thumb_path").eq("listing_id", id);

@@ -61,3 +61,5 @@ export function localName(row: { name_en: string; name_ur: string }, locale: Loc
 export const MIN_YEAR = 1960;
 export const maxYear = () => new Date().getFullYear() + 1;
 export const MAX_PHOTOS = 12;
+/** An ad cannot be submitted with fewer. */
+export const MIN_PHOTOS = 3;

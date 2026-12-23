@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { resizePhoto, extFor, type Resized } from "@/lib/images";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { createListing, updateListing } from "@/lib/actions/listings";
 import { createAssistedListing } from "@/lib/actions/assisted";
 import { ClaimShare } from "@/components/admin/ClaimShare";
 import { fill, type Locale } from "@/lib/i18n";
 import {
-  BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, MAX_PHOTOS, MIN_YEAR,
+  BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, MAX_PHOTOS, MIN_PHOTOS, MIN_YEAR,
   keysOf, label, localName, maxYear,
 } from "@/lib/options";
 import { formatPrice, formatRupees, lacToPkr } from "@/lib/format";
@@ -47,6 +48,16 @@ type Props = {
   assisted?: boolean;
   /** Present when editing an existing ad. */
   edit?: { id: string; initial: ListingFields; requeueNote: string };
+};
+
+type Draft = {
+  listingId: string;
+  form: FormState;
+  kind: VehicleKind;
+  whatsapp: string;
+  sellerName: string;
+  stepIndex: number;
+  photos: Omit<Photo, "preview">[];
 };
 
 const STEPS = ["photos", "vehicle", "paperwork", "price", "review"] as const;
@@ -133,6 +144,12 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; status: string } | null>(null);
+  // New ads need a chassis number; an older ad that never had one may still be edited.
+  const chassisRequired = !edit || !!edit.initial.chassis_no;
+  // The ad's id is fixed up front so that sending it again after a dropped connection cannot make a second ad.
+  const [listingId, setListingId] = useState(() => crypto.randomUUID());
+  const [draftReady, setDraftReady] = useState(false);
+  const [restored, setRestored] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
@@ -200,6 +217,46 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     }
   }
 
+  // ------------------------------------------------------------ draft (new ads only)
+  const draftKey = edit ? null : `${assisted ? "assisted" : "ad"}:${userId}`;
+
+  useEffect(() => {
+    if (!draftKey) return;
+    let cancelled = false;
+    void loadDraft<Draft>(draftKey).then((d) => {
+      if (cancelled) return;
+      if (d) {
+        setListingId(d.listingId);
+        setForm(d.form);
+        setKind(d.kind);
+        setWhatsapp(d.whatsapp);
+        setSellerName(d.sellerName);
+        setStepIndex(d.stepIndex);
+        setPhotos(d.photos.map((p) => ({ ...p, preview: URL.createObjectURL(p.thumb.blob) })));
+        setRestored(true);
+      }
+      setDraftReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [draftKey]);
+
+  const started = photos.length > 0 || !!form.make_id || !!form.description;
+  useEffect(() => {
+    if (!draftKey || !draftReady || !started || done || claim) return;
+    const timer = setTimeout(() => {
+      void saveDraft<Draft>(draftKey, {
+        listingId, form, kind, whatsapp, sellerName, stepIndex,
+        photos: photos.map(({ key, main, thumb, hash }) => ({ key, main, thumb, hash })),
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draftKey, draftReady, started, done, claim, listingId, form, kind, whatsapp, sellerName, stepIndex, photos]);
+
+  async function discardDraft() {
+    if (draftKey) await clearDraft(draftKey);
+    window.location.reload();
+  }
+
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
     setProcessing(true);
@@ -232,10 +289,11 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
   }
 
   function validateStep(s: Step) {
-    if (s === "photos") return photos.length > 0;
+    if (s === "photos") return photos.length >= MIN_PHOTOS;
     const blank: FieldKey[] = REQUIRED[s].filter((k) =>
       k === "whatsapp" ? false : String(form[k]).trim() === "",
     );
+    if (s === "paperwork" && chassisRequired && !/[A-Za-z0-9]/.test(form.chassis_no)) blank.push("chassis_no");
     if (s === "price" && !edit && !normalizePkMobile(whatsapp)) blank.push("whatsapp");
     if (s === "price" && assisted) {
       setNameMissing(!sellerName.trim());
@@ -248,7 +306,7 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
 
   function go(delta: number) {
     if (delta > 0 && !validateStep(step)) {
-      setError(step === "photos" ? t.photos.hint.replace("{max}", String(MAX_PHOTOS)) : t.fixErrors);
+      setError(step === "photos" ? fill(t.photos.hint, { min: String(MIN_PHOTOS), max: String(MAX_PHOTOS) }) : t.fixErrors);
       return;
     }
     setError(null);
@@ -284,19 +342,20 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
       return showError("NOT_SIGNED_IN");
     }
 
-    const id = crypto.randomUUID();
+    const id = listingId;
     const refs: PhotoRef[] = [];
     let uploaded = 0;
     try {
       await runLimited(photos, 2, async (photo, position) => {
-        const base = `${userId}/${id}/${position}`;
+        const base = `${userId}/${id}/${photo.key}`;
         const main = `${base}.${extFor(photo.main.type)}`;
         const thumb = `${base}_t.${extFor(photo.thumb.type)}`;
         for (const [path, img] of [[main, photo.main], [thumb, photo.thumb]] as const) {
           const { error: upErr } = await supabase.storage
             .from("listing-photos")
             .upload(path, img.blob, { contentType: img.type, cacheControl: "31536000", upsert: false });
-          if (upErr) throw upErr;
+          // "Already exists" is a photo that got through on an earlier try.
+          if (upErr && !/already exists/i.test(upErr.message)) throw upErr;
         }
         refs.push({ position, path: main, thumb_path: thumb, width: photo.main.width, height: photo.main.height, phash: photo.hash || null });
         uploaded += 1;
@@ -309,18 +368,33 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
     }
 
     setProgress(null);
-    if (assisted) {
-      const made = await createAssistedListing({ ...fields, whatsapp, sellerName, id, photos: refs.sort((a, b) => a.position - b.position) });
+    const ordered = refs.sort((x, y) => x.position - y.position);
+    try {
+      if (assisted) {
+        const made = await createAssistedListing({ ...fields, chassis_no: fields.chassis_no ?? "", whatsapp, sellerName, id, photos: ordered });
+        setBusy(false);
+        if (!made.ok) return failed(made.code);
+        if (draftKey) await clearDraft(draftKey);
+        return setClaim({ id: made.id, token: made.token, name: made.name, phone: made.phone });
+      }
+      const res = await createListing({ ...fields, chassis_no: fields.chassis_no ?? "", whatsapp, id, photos: ordered });
       setBusy(false);
-      if (!made.ok) return showError(made.code);
-      return setClaim({ id: made.id, token: made.token, name: made.name, phone: made.phone });
+      if (!res.ok) return failed(res.code);
+      if (draftKey) await clearDraft(draftKey);
+      // A new ad pays its fee first: straight to the payment page.
+      if (res.payOrder) return router.push(`/${locale}/pay/${res.payOrder}`);
+      setDone({ id: res.id, status: res.status });
+    } catch {
+      // The connection dropped: the draft is safe and the same id is sent next time.
+      setBusy(false);
+      showError("UPLOAD");
     }
-    const res = await createListing({ ...fields, whatsapp, id, photos: refs.sort((a, b) => a.position - b.position) });
-    setBusy(false);
-    if (!res.ok) return showError(res.code);
-    // A new ad pays its fee first: straight to the payment page.
-    if (res.payOrder) return router.push(`/${locale}/pay/${res.payOrder}`);
-    setDone({ id: res.id, status: res.status });
+  }
+
+  /** A refused ad may have left a deleted row behind, so the next try uses a fresh id. */
+  function failed(code: ListingErrorCode) {
+    if (code === "GENERIC") setListingId(crypto.randomUUID());
+    showError(code);
   }
 
   // ---------------------------------------------------------------- render
@@ -437,9 +511,16 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
         </p>
       )}
 
+      {restored && (
+        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-950">
+          <span>{t.draftRestored}</span>
+          <button type="button" disabled={busy} onClick={discardDraft} className="font-semibold underline">{t.draftDiscard}</button>
+        </p>
+      )}
+
       {step === "photos" && (
         <section className="space-y-3">
-          <p className="text-stone-600">{fill(t.photos.hint, { max: String(MAX_PHOTOS) })}</p>
+          <p className="text-stone-600">{fill(t.photos.hint, { min: String(MIN_PHOTOS), max: String(MAX_PHOTOS) })}</p>
           <div className="grid grid-cols-3 gap-2">
             {photos.map((p, i) => (
               <figure key={p.key} className="relative overflow-hidden rounded-lg border border-stone-200 bg-white">
@@ -515,7 +596,7 @@ export function PostWizard({ locale, userId, initialWhatsapp = "", initialTownId
             </p>
           )}
           {selectField({ k: "registration_area", text: t.fields.registration, options: opts(REGISTRATION_AREAS) })}
-          {textField({ k: "chassis_no", text: t.fields.chassis, hint: t.fields.chassisHint, optional: true, dir: "ltr" })}
+          {textField({ k: "chassis_no", text: t.fields.chassis, hint: t.fields.chassisHint, optional: !chassisRequired, dir: "ltr" })}
         </section>
       )}
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { keysOf, BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, MIN_YEAR, MAX_PHOTOS } from "./options";
+import { keysOf, BODY_TYPES, DRIVES, FUELS, REGISTRATION_AREAS, TRANSMISSIONS, MIN_YEAR, MAX_PHOTOS, MIN_PHOTOS } from "./options";
 import type { BodyType, Drive, Fuel, RegistrationArea, Transmission } from "./types";
 
 const enumOf = <K extends string>(keys: K[]) => z.enum(keys as [K, ...K[]]);
@@ -42,11 +42,15 @@ export const photoRef = z.object({
 });
 export type PhotoRef = z.infer<typeof photoRef>;
 
+/** A new ad needs a chassis number (letters or digits); older ads may be edited without one. */
+export const requiredChassis = z.string().trim().max(30).regex(/[A-Za-z0-9]/);
+
 export const newListing = listingFields.extend({
+  chassis_no: requiredChassis,
   id: z.uuid(),
   /** Seller's WhatsApp number as typed; normalised to +92… on the server. */
   whatsapp: z.string().trim().min(10).max(20),
-  photos: z.array(photoRef).min(1).max(MAX_PHOTOS),
+  photos: z.array(photoRef).min(MIN_PHOTOS).max(MAX_PHOTOS),
 });
 export type NewListing = z.infer<typeof newListing>;
 
@@ -56,6 +60,7 @@ export type ListingErrorCode =
   | "INVALID"
   | "PAPERWORK_TOWN_NOT_ALLOWED"
   | "CHASSIS_DUPLICATE"
+  | "CHASSIS_REQUIRED"
   | "CHASSIS_FLAGGED"
   | "MODEL_MAKE_MISMATCH"
   | "BANNED"
@@ -70,6 +75,7 @@ export type ListingErrorCode =
 const DB_CODES: ListingErrorCode[] = [
   "PAPERWORK_TOWN_NOT_ALLOWED",
   "CHASSIS_DUPLICATE",
+  "CHASSIS_REQUIRED",
   "CHASSIS_FLAGGED",
   "MODEL_MAKE_MISMATCH",
   "STATUS_CHANGE_NOT_ALLOWED",

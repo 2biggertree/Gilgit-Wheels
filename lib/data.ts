@@ -178,23 +178,25 @@ export async function getDealer(slug: string): Promise<Dealer | null> {
 }
 
 /** Live ad ids and dealer slugs for sitemap.xml. */
-export async function getSitemapData(): Promise<{ listings: { id: string; updated_at: string }[]; dealers: { slug: string }[] }> {
+export async function getSitemapData(): Promise<{ listings: { id: string; updated_at: string }[]; dealers: { slug: string }[]; rentals: { id: string }[] }> {
   "use cache";
   cacheTag(TAGS.listings);
   cacheLife("hours");
 
   const db = createSupabasePublic();
-  if (!db) return { listings: [], dealers: [] };
-  const [listings, active] = await Promise.all([
+  if (!db) return { listings: [], dealers: [], rentals: [] };
+  const [listings, active, rentals] = await Promise.all([
     db.from("listings_public").select("id, updated_at").eq("status", "live").order("published_at", { ascending: false }).limit(5000),
     db.from("active_dealers").select("dealer_id").limit(1000), // only dealers with a running plan have a page
+    db.from("rentals_public").select("id").limit(1000),
   ]);
   if (listings.error) throw listings.error;
   if (active.error) throw active.error;
+  if (rentals.error) throw rentals.error;
   const ids = (active.data ?? []).map((d) => d.dealer_id as string);
   const dealers = ids.length ? await db.from("dealers").select("slug").in("id", ids) : { data: [], error: null };
   if (dealers.error) throw dealers.error;
-  return { listings: listings.data ?? [], dealers: dealers.data ?? [] };
+  return { listings: listings.data ?? [], dealers: dealers.data ?? [], rentals: rentals.data ?? [] };
 }
 
 export type PriceGuideRow = { ncp: boolean; low: number; median: number; high: number; n: number };

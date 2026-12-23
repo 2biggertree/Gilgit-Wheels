@@ -12,13 +12,22 @@ import { fill } from "@/lib/i18n";
 import { localName } from "@/lib/options";
 import { Gallery } from "@/components/Gallery";
 import { BookingForm } from "@/components/BookingForm";
+import { JsonLd } from "@/components/JsonLd";
+import { alternates, siteUrl } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/rentals/[id]">): Promise<Metadata> {
   const { id } = await params;
   const data = await getRental(id);
   if (!data) return { robots: { index: false } };
-  const t = await getDictionary();
-  return { title: `${rentalTitle(data.rental)}: ${t.rentals.title}` };
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const r = data.rental;
+  const title = `${rentalTitle(r)}: ${t.rentals.title}`;
+  return {
+    title,
+    description: `${fill(t.rentals.perDay, { price: r.price_per_day.toLocaleString("en-IN") })} · ${fill(t.rentals.by, { name: r.business_name })} · ${fill(t.rentals.seatsN, { n: String(r.seats) })}`,
+    alternates: alternates(locale, `/rentals/${id}`),
+    openGraph: { title, type: "website" },
+  };
 }
 
 export default function RentalPage(props: PageProps<"/[locale]/rentals/[id]">) {
@@ -51,6 +60,24 @@ async function View({ params, searchParams }: PageProps<"/[locale]/rentals/[id]"
 
   return (
     <article className="space-y-5 pb-8">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Car",
+          name: rentalTitle(r),
+          image: photos.map((p) => photoUrl(p.path)),
+          vehicleModelDate: String(r.year),
+          seatingCapacity: r.seats,
+          offers: {
+            "@type": "Offer",
+            businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: r.price_per_day, priceCurrency: "PKR", unitCode: "DAY" },
+            seller: { "@type": "Organization", name: r.business_name },
+            url: `${siteUrl}/${locale}/rentals/${id}`,
+          },
+          aggregateRating: r.rating && r.review_count ? { "@type": "AggregateRating", ratingValue: r.rating, reviewCount: r.review_count } : undefined,
+        }}
+      />
       {photos.length > 0 && (
         <Gallery
           labels={{ prev: t.search.prev, next: t.search.next, enlarge: t.listing.enlarge, close: t.listing.close }}
